@@ -1,0 +1,50 @@
+/* Arabic presentation layer; the English stylesheet remains the default. */
+@font-face {
+  font-family: "Thmanyah Sans";
+  src: url("/fonts/thmanyahsans-Bold.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+html[lang="ar"] body,
+html[lang="ar"] button,
+html[lang="ar"] input,
+html[lang="ar"] select,
+html[lang="ar"] textarea {
+  font-family: "Noto Sans Arabic", "Alegreya Sans", sans-serif;
+}
+html[lang="ar"] h1,
+html[lang="ar"] h2,
+html[lang="ar"] h3,
+html[lang="ar"] .top a,
+html[lang="ar"] .tabs a,
+html[lang="ar"] .pill,
+html[lang="ar"] .search,
+html[lang="ar"] .pick-kicker,
+html[lang="ar"] .badge,
+html[lang="ar"] .spinbtn,
+html[lang="ar"] .brand,
+html[lang="ar"] .mini {
+  font-family: "Thmanyah Sans", "Noto Sans Arabic", sans-serif;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+html[lang="ar"] .logo { font-size: 13px; }
+html[dir="rtl"] body { direction: rtl; }
+html[dir="rtl"] .top { margin-right: 0; margin-inline-end: auto; }
+html[dir="rtl"] input,
+html[dir="rtl"] select,
+html[dir="rtl"] textarea,
+html[dir="rtl"] .opt,
+html[dir="rtl"] .duelcard,
+html[dir="rtl"] .found button { text-align: right; }
+html[dir="rtl"] input[type="checkbox"] { margin-right: 0; margin-inline-end: 8px; }
+html[dir="rtl"] .act .num { left: auto; right: 22px; }
+html[dir="rtl"] .stamp.like { left: auto; right: 20px; }
+html[dir="rtl"] .stamp.pass { right: auto; left: 20px; }
+html[dir="rtl"] .timeline { margin-left: 0; padding-left: 0; border-left: 0; margin-right: 8px; padding-right: 22px; border-right: 2px solid var(--line); }
+html[dir="rtl"] .timeline li::before { left: auto; right: -30px; }
+html[dir="rtl"] .case blockquote { border-left: 0; border-right: 3px solid var(--gold); border-radius: 18px 0 0 18px; }
+html[dir="rtl"] .opt { text-align: right; }
+html[dir="rtl"] .duelcard { text-align: right; }
