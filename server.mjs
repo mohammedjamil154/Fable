@@ -49,7 +49,7 @@ async function handle(req, res) {
     url.searchParams.delete("path");
     const result = await tmdbRequest(path, Object.fromEntries(url.searchParams.entries()));
     const headers = { "Content-Type": "application/json; charset=utf-8" };
-    if (result.cache) headers["Cache-Control"] = "public, s-maxage=600";
+    if (result.cache) headers["Cache-Control"] = "public, s-maxage=3600, stale-while-revalidate=86400";
     res.writeHead(result.status, headers);
     res.end(JSON.stringify(result.body));
     return;

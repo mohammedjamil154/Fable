@@ -418,6 +418,24 @@ html[lang="ar"] .eyebrow,html[lang="ar"] .tonight-kicker{letter-spacing:0;font-f
 .cine-title main{isolation:auto;z-index:auto}
 .title-top{z-index:0}.title-back{position:absolute;top:80px;inset-inline-start:16px;display:grid;place-items:center;width:44px;height:44px;border:1px solid #ffffff30;border-radius:50%;background:color-mix(in srgb,var(--bg) 70.2%,transparent);color:var(--text);cursor:pointer}
 [dir=rtl] .title-back .icon{transform:scaleX(-1)}
+/* Fanart poster/backdrop picker on the details page. */
+.title-menu-wrap{position:absolute;top:80px;inset-inline-end:16px;z-index:30}
+.title-menu-btn{display:grid;place-items:center;width:44px;height:44px;border:1px solid #ffffff30;border-radius:50%;background:color-mix(in srgb,var(--bg) 70.2%,transparent);color:var(--text);cursor:pointer}
+.title-dots{display:flex;flex-direction:column;align-items:center;gap:3.5px}
+.title-dots i{display:block;width:4.5px;height:4.5px;border-radius:50%;background:currentColor}
+.title-art-menu{position:absolute;top:calc(100% + 10px);inset-inline-end:0;width:min(92vw,360px);max-height:min(70vh,560px);overflow-y:auto;padding:14px;border:1px solid #ffffff26;border-radius:20px;background:color-mix(in srgb,var(--panel) 94%,transparent);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 24px 60px #000c;color:var(--text)}
+.title-art-menu h3{margin:2px 0 10px;font:600 13px var(--head);letter-spacing:1.5px;text-transform:uppercase;color:var(--soft)}
+.title-art-menu section+section{margin-top:16px}
+.title-art-row{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.title-art-row::-webkit-scrollbar{display:none}
+.title-art-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.title-art-thumb{flex:none;padding:0;border:2px solid transparent;border-radius:12px;overflow:hidden;background:#000;cursor:pointer}
+.title-art-thumb img{display:block;width:100%;height:100%;object-fit:cover}
+.title-art-thumb.poster{width:54px;height:81px}
+.title-art-thumb.backdrop{aspect-ratio:16/9;width:100%}
+.title-art-thumb.on{border-color:var(--accent)}
+.title-art-reset{display:block;width:100%;margin-top:16px;padding:10px;border:1px solid #ffffff26;border-radius:12px;background:transparent;color:var(--text);font:600 13px var(--sans);cursor:pointer}
+.title-top:has(.title-menu-btn[aria-expanded="true"]){z-index:60}
 .cine-title .detail-clean{position:relative}
 .cine-title .detail-copy h1{font-family:var(--serif)}
 .title-facts{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}

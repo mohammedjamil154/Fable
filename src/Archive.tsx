@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { t as translate } from "./i18n";
 import { saveTitle, useData, type Saved } from "./store";
 import { img } from "./tmdb";
+import FanartImg from "./FanartImg";
 
 /*
  * The Archive — a wooden DVD shelf.
@@ -389,7 +390,7 @@ export default function Archive() {
                         <span className="arch-dvdwrap" dangerouslySetInnerHTML={{ __html: DVD_SVG }} />
                         <span className="arch-hinge" />
                         <span className="arch-sleeve">
-                          {c.item.poster_path && <img src={img(c.item.poster_path, 342)} alt="" loading="lazy" />}
+                          {on ? <FanartImg kind={c.item.kind} id={c.item.tmdb_id} src={c.item.poster_path ? img(c.item.poster_path, 342) : null} /> : c.item.poster_path && <img src={img(c.item.poster_path, 342)} alt="" loading="lazy" />}
                           <span className="arch-heading">{c.upper}</span>
                         </span>
                       </button>

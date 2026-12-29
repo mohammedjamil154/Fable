@@ -1,6 +1,13 @@
 import { getLanguage } from "./store";
 
 const ar: Record<string, string> = {
+  "Change poster": "تغيير البوستر",
+  "Poster": "البوستر",
+  "Change artwork": "تغيير الصور",
+  "Backdrop": "البانر",
+  "Change backdrop": "تغيير البانر",
+  "Reset": "إعادة تعيين",
+  "Default": "الافتراضي",
   "Archive": "الأرشيف",
   "THE ARCHIVE": "الأرشيف",
   "ARCHIVE": "الأرشيف",

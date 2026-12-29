@@ -6,6 +6,7 @@ const api = (): Plugin => ({
   configureServer(server) {
     const env = loadEnv("development", process.cwd(), "");
     if (env.TMDB_API_KEY) process.env.TMDB_API_KEY = env.TMDB_API_KEY;
+    if (env.FANART_API_KEY) process.env.FANART_API_KEY = env.FANART_API_KEY;
     server.middlewares.use("/api/tmdb", async (req, res) => {
       try {
         const params = new URL(req.url ?? "", "http://localhost").searchParams;
@@ -15,7 +16,7 @@ const api = (): Plugin => ({
         const result = await tmdbRequest(path, Object.fromEntries(params.entries()));
         res.statusCode = result.status;
         res.setHeader("Content-Type", "application/json; charset=utf-8");
-        if (result.cache) res.setHeader("Cache-Control", "public, s-maxage=600");
+        if (result.cache) res.setHeader("Cache-Control", "public, s-maxage=3600, stale-while-revalidate=86400");
         res.end(JSON.stringify(result.body));
       } catch {
         res.statusCode = 502;

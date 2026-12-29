@@ -5,6 +5,8 @@ import { keyOf, saveTitle, useData } from "./store";
 import { runsFor } from "./Stats";
 import { HeroArt, Icon, type IconName } from "./Art";
 import { ActivityCards } from "./Activities";
+import FanartImg from "./FanartImg";
+import { useFanart } from "./fanart";
 const genres: [string, number][] = [["Action", 28], ["Comedy", 35], ["Drama", 18], ["Sci-fi", 878], ["Thriller", 53], ["Historical", 36], ["Fantasy", 14], ["Musical", 10402]];
 const Shelf = ({ title, kind, path, params, all }: { title: string; kind: Kind; path: string; params?: Record<string, string>; all: string }) => {
   const { data, error } = useTmdb<Page>(path, params);
@@ -17,7 +19,7 @@ const Shelf = ({ title, kind, path, params, all }: { title: string; kind: Kind; 
         const year = (titleItem.release_date ?? titleItem.first_air_date ?? "").slice(0, 4);
         return <a key={titleItem.id} className="card home-card" href={`#title/${kind}/${titleItem.id}`} aria-label={name}>
           <div className="art poster card-media">
-            {titleItem.poster_path ? <img src={img(titleItem.poster_path)} alt="" loading="lazy" /> : <span className="card-name">{name}</span>}
+            <FanartImg kind={kind} id={titleItem.id} src={titleItem.poster_path ? img(titleItem.poster_path) : null} />{!titleItem.poster_path && <span className="card-name">{name}</span>}
             {titleItem.vote_count > 0 && <span className="card-rating home-card-rating" dir="ltr"><i aria-hidden="true">★</i> {titleItem.vote_average.toFixed(1)}</span>}
           </div>
           <span className="home-card-meta">
@@ -40,6 +42,7 @@ function PickForTonight() {
     ...(shows.data?.results ?? []).map(title => ({ kind: "tv" as const, title })),
   ].filter(item => Boolean(item.title.backdrop_path)), [movies.data, shows.data]);
   const [pick, setPick] = useState<Pick | null>(null);
+  const fanart = useFanart(pick?.kind ?? "movie", pick?.title.id ?? 0);
 
   useEffect(() => {
     if (!pick && candidates.length) setPick(candidates[Math.floor(Math.random() * candidates.length)]);
@@ -57,6 +60,7 @@ function PickForTonight() {
   const name = titleName(title) || t("Untitled");
   const inWatchlist = Boolean(data.titles[keyOf(pick.kind, title.id)]?.watchlist);
   const year = (title.release_date ?? title.first_air_date ?? "").slice(0, 4);
+  const heroArt = fanart?.backdrop ?? (title.backdrop_path ? img(title.backdrop_path, 780) : null);
   const anotherPick = () => {
     const otherCandidates = candidates.filter(item => item.kind !== pick.kind || item.title.id !== title.id);
     const pool = otherCandidates.length ? otherCandidates : candidates;
@@ -64,7 +68,7 @@ function PickForTonight() {
   };
 
   return (<section className="tonight">
-    {title.backdrop_path && <img className="tonight-art" src={img(title.backdrop_path, 780)} alt="" />}
+    {heroArt && <img className="tonight-art" src={heroArt} alt="" />}
     <p className="tonight-kicker"><Icon name="star" size={18} />{t("PICK FOR TONIGHT")}</p>
     <h2 dir="auto">{name}</h2>
     <p className="tonight-facts">{title.vote_count > 0 && <span className="star">★ {title.vote_average.toFixed(1)}</span>}<span>{year}</span></p>
@@ -89,12 +93,13 @@ function Hero() {
 function Unfinished({ id, done }: { id: string; done: number }) {
   const d = useData();
   const show = useTmdb<Detail>(`tv/${id}`).data;
+  const fanart = useFanart("tv", Number(id));
   const total = show?.number_of_episodes ?? 0;
   if (!show || done >= total || d.titles[`tv:${id}`]?.watched_at) return null;
-  const art = show.backdrop_path ?? show.poster_path;
+  const art = fanart?.poster ?? (show.backdrop_path ? img(show.backdrop_path) : show.poster_path ? img(show.poster_path) : null);
   const count = t("{count} of {total} episodes watched", { count: done, total });
   return (<a href={`#title/tv/${id}`}>
-    <span className="continue-art">{art && <img src={img(art)} alt="" loading="lazy" />}</span>
+    <span className="continue-art">{art && <img src={art} alt="" loading="lazy" />}</span>
     <strong><bdi>{titleName(show)}</bdi></strong>
     <progress value={done} max={total} aria-label={count} />
     <small>{count}</small>

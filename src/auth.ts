@@ -78,6 +78,8 @@ function mergeData(local: Data, remoteRaw: unknown): Data {
       ...cur,
       title: rem.title || cur.title,
       poster_path: rem.poster_path ?? cur.poster_path,
+      artPoster: cur.artPoster !== undefined ? cur.artPoster : rem.artPoster,
+      artBackdrop: cur.artBackdrop !== undefined ? cur.artBackdrop : rem.artBackdrop,
       watchlist: cur.watchlist || rem.watchlist,
       favourite: cur.favourite || rem.favourite,
       watched_at: watched,

@@ -4,7 +4,7 @@ import type { Kind } from "./tmdb";
 // User data lives in this browser (localStorage) and, when signed in, syncs to the server via src/auth.ts.
 export interface Meta { year: string; genres: string[]; countries: string[]; makers: string[]; actors: string[]; en?: boolean; studios?: string[]; studioLogo?: string | null; runtime?: number; overview?: string }
 export interface Pin { kind: Kind; tmdb_id: number; title: string; poster_path: string | null }
-export interface Saved extends Pin { watchlist: boolean; favourite: boolean; watched_at: string | null; rating: number | null; meta?: Meta | null }
+export interface Saved extends Pin { watchlist: boolean; favourite: boolean; watched_at: string | null; rating: number | null; meta?: Meta | null; artPoster?: string | null; artBackdrop?: string | null }
 export interface Run { id: string; name: string; items: Pin[]; about?: string; cover?: string; preset?: string; completed_at?: string | null }
 export interface Profile { name: string; bio: string; avatar: { type: "emoji" | "poster" | "photo"; value: string }; banner: string | null; top: Pin[]; goal: number }
 export type Theme = "thmanyah" | "classic" | "custom";
@@ -50,6 +50,16 @@ export const getCustomTheme = (): CustomTheme => normalizeCustomTheme(state.cust
 export const setCustomTheme = (customTheme: CustomTheme) => update(d => ({ ...d, theme: "custom", customTheme: normalizeCustomTheme(customTheme) }));
 export const getShowBannerArt = (): boolean => state.showBannerArt !== false;
 export const setShowBannerArt = (showBannerArt: boolean) => update(d => ({ ...d, showBannerArt }));
+
+// Persist a user-selected Fanart/TMDB poster or backdrop with the title.
+export function setTitleArt(kind: Kind, tmdb_id: number, change: { artPoster?: string | null; artBackdrop?: string | null }) {
+  update(d => {
+    const k = keyOf(kind, tmdb_id);
+    const cur = d.titles[k];
+    if (!cur) return d;
+    return { ...d, titles: { ...d.titles, [k]: { ...cur, ...change } } };
+  });
+}
 
 export const keyOf = (kind: Kind, id: number) => `${kind}:${id}`;
 const uid = () => globalThis.crypto?.randomUUID?.() ?? String(Date.now()) + Math.random().toString(16).slice(2);
