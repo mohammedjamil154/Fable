@@ -1,8 +1,9 @@
 import { t as translate } from "./i18n";
 import { useEffect, useRef, useState } from "react";
-import { img, useTmdb, type Kind, type Page, type Title } from "./tmdb";
+import { img, titleName, useTmdb, type Kind, type Page, type Title } from "./tmdb";
 import { keyOf, saveTitle, useData } from "./store";
 import { Moon } from "./Bits";
+import { Icon } from "./Art";
 
 type Pick = { id: number; kind: Kind; name: string };
 const blank = { seen: [] as string[], liked: [] as Pick[], swipes: 0, battles: [] as string[], best: 0, done: [] as number[] };
@@ -12,13 +13,19 @@ const trim = (n: typeof blank): typeof blank => ({ ...n, seen: n.seen.slice(-300
 function useStore() {
   const [s, set] = useState(load);
   const ref = useRef(s);
+  useEffect(() => {
+    const on = () => { const n = load(); ref.current = n; set(n); };
+    addEventListener("fable-activity-changed", on);
+    return () => removeEventListener("fable-activity-changed", on);
+  }, []);
   return [s, (c: Partial<typeof blank>) => {
     const n = trim({ ...ref.current, ...c });
     ref.current = n; set(n);
     try { localStorage.setItem(KEY, JSON.stringify(n)); } catch { /* storage blocked */ }
+    dispatchEvent(new Event("fable-activity-changed"));
   }] as const;
 }
-const nameOf = (t: Title) => t.title ?? t.name ?? "";
+const nameOf = titleName;
 const year = (t: Title) => (t.release_date ?? t.first_air_date ?? "").slice(0, 4);
 const Wait = ({ error }: { error?: string }) => <p role={error ? "alert" : "status"}>{translate(error ?? "Loading…")}</p>;
 const rate = (t: Title) => t.vote_count ? `★ ${t.vote_average.toFixed(1)}` : translate("Not yet rated");
@@ -110,7 +117,7 @@ function Swipe() {
           <span className="stamp pass" style={{ opacity: Math.min(1, Math.max(0, -dx / 90)) }}>{translate("PASS")}</span>
         </a>
       </div>
-      <div className="row center"><button className="round pass" aria-label={translate("Pass")} onClick={() => choose(false)}>✕</button><button className="round like" aria-label={translate("Like")} onClick={() => choose(true)}>♥</button></div>
+      <div className="row center swipe-actions"><button className="round pass" aria-label={translate("Pass")} onClick={() => choose(false)}><Icon name="close" size={26} /></button><button className="round like" aria-label={translate("Like")} onClick={() => choose(true)}><Icon name="heart" size={28} /></button></div>
     </>}
     <p className="muted center">{translate("{swipes} swipes · {liked} liked · drag the card or use the arrow keys", { swipes: s.swipes, liked: s.liked.length })}</p>
     <div className="row center"><button className="pill" onClick={() => { save({ seen: [] }); setPage(1); }}>{translate("Reset seen titles")}</button></div>
@@ -153,34 +160,72 @@ function Roulette() {
 
 const randomPage = (pages = 15) => String(1 + Math.floor(Math.random() * Math.min(15, Math.max(1, pages))));
 
-function Ranking({ battles }: { battles: string[] }) {
-  const counts = battles.reduce<Record<string, number>>((o, n) => ({ ...o, [n]: (o[n] ?? 0) + 1 }), {});
-  const top = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 5);
-  if (!top.length) return null;
-  return <><h3>{translate("Battle ranking")}</h3><ol className="journey">{top.map(([n, c], i) => <li key={n}><span>{["🥇", "🥈", "🥉"][i] ?? i + 1 + "."} {n}</span><span className="muted">{translate("{count} wins", { count: c })}</span></li>)}</ol></>;
-}
-
 function Battles() {
   const [kind, setKind] = useState<Kind>("movie");
   const [page, setPage] = useState(randomPage);
   const [i, setI] = useState(0);
   const [s, save] = useStore();
   const [genre, setGenre] = useState("");
+  const [mode, setMode] = useState<"endless" | "knockout">("endless");
+  const [size, setSize] = useState(8);
+  const [bracket, setBracket] = useState<Title[] | null>(null);
+  const [koIndex, setKoIndex] = useState(0);
+  const [koWinners, setKoWinners] = useState<Title[]>([]);
   const genres = useTmdb<{ genres: { id: number; name: string }[] }>(`genre/${kind}/list`).data?.genres ?? [];
   const { data, error } = useTmdb<Page>(`discover/${kind}`, { page, "vote_count.gte": "500", ...(genre && { with_genres: genre }) });
   const two = data?.results.slice(i, i + 2);
+  const koPair = bracket ? [bracket[koIndex], bracket[koIndex + 1]] as const : null;
+  const koChampion = bracket && bracket.length === 1 ? bracket[0] : null;
+  const koRoundName = bracket ? (bracket.length === 2 ? translate("Final") : bracket.length === 4 ? translate("Semi-finals") : translate("Quarter-finals")) : "";
+  const resetBracket = () => { setBracket(null); setKoIndex(0); setKoWinners([]); };
+  const startKnockout = () => {
+    const pool = (data?.results ?? []).filter(t => t.poster_path);
+    if (pool.length < size) return;
+    const shuffled = [...pool].sort(() => Math.random() - 0.5).slice(0, size);
+    setBracket(shuffled); setKoIndex(0); setKoWinners([]);
+  };
+  const pickKo = (winner: Title) => {
+    if (!bracket) return;
+    save({ battles: [...s.battles, nameOf(winner)] });
+    const winners = [...koWinners, winner];
+    setKoWinners(winners);
+    if (koIndex + 2 < bracket.length) setKoIndex(koIndex + 2);
+    else { setBracket(winners); setKoIndex(0); setKoWinners([]); }
+  };
+  const duelCard = (t: Title, onPick: () => void) => <button key={t.id} className="duelcard" onClick={onPick}>
+    {t.poster_path && <img src={img(t.poster_path, 500)} alt="" draggable={false} />}
+    <span className="shade"><b>{nameOf(t)}</b><i className="muted">{year(t)} · {rate(t)}</i></span></button>;
   return (<>
     <details className="tune"><summary>{translate("Filters")}</summary><div className="filters">
-      <button className="pill" onClick={() => { setKind(kind === "movie" ? "tv" : "movie"); setGenre(""); setPage("1"); setI(0); }}>{translate(kind === "movie" ? "Switch to TV shows" : "Switch to movies")}</button>
-      <select aria-label={translate("Genre")} value={genre} onChange={e => { setGenre(e.target.value); setPage("1"); setI(0); }}><option value="">{translate("All genres")}</option>{genres.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}</select>
+      <button className="pill" onClick={() => { setKind(kind === "movie" ? "tv" : "movie"); setGenre(""); setPage("1"); setI(0); resetBracket(); }}>{translate(kind === "movie" ? "Switch to TV shows" : "Switch to movies")}</button>
+      <select aria-label={translate("Genre")} value={genre} onChange={e => { setGenre(e.target.value); setPage("1"); setI(0); resetBracket(); }}><option value="">{translate("All genres")}</option>{genres.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}</select>
     </div></details>
-    <p className="muted center">{translate("Round {round}. Tap the one you’d rather watch.", { round: s.battles.length + 1 })}</p>
-    {!two ? <Wait error={error} /> : two.length < 2 ? <p>{translate("Not enough titles here. Try another genre.")}</p> : <div className="duel">
-      {two.map(t => <button key={t.id} className="duelcard" onClick={() => { save({ battles: [...s.battles, nameOf(t)] }); if (i + 4 > data!.results.length) { setPage(randomPage(data!.total_pages)); setI(0); } else setI(i + 2); }}>
-        {t.poster_path && <img src={img(t.poster_path, 500)} alt="" draggable={false} />}
-        <span className="shade"><b>{nameOf(t)}</b><i className="muted">{year(t)} · {rate(t)}</i></span></button>)}
-      <span className="vs">VS</span></div>}
-    <Ranking battles={s.battles} />
+    <div className="segment battle-mode" role="group" aria-label={translate("Movie Battles")}>
+      <button aria-pressed={mode === "endless"} onClick={() => { setMode("endless"); resetBracket(); }}>{translate("Endless battles")}</button>
+      <button aria-pressed={mode === "knockout"} onClick={() => { setMode("knockout"); resetBracket(); }}>{translate("Knockout")}</button>
+    </div>
+    {mode === "endless" ? <>
+      <p className="muted center">{translate("Round {round}. Tap the one you’d rather watch.", { round: s.battles.length + 1 })}</p>
+      {!two ? <Wait error={error} /> : two.length < 2 ? <p>{translate("Not enough titles here. Try another genre.")}</p> : <div className="duel">
+        {two.map(t => duelCard(t, () => { save({ battles: [...s.battles, nameOf(t)] }); if (i + 4 > data!.results.length) { setPage(randomPage(data!.total_pages)); setI(0); } else setI(i + 2); }))}
+        <span className="vs">VS</span></div>}
+    </> : !data ? <Wait error={error} /> : !bracket ? <div className="ko-start">
+      <p className="muted center">{translate("Pick a bracket size, then tap your winner in each duel until one champion remains.")}</p>
+      <div className="segment ko-size" role="group" aria-label={translate("Knockout")}>
+        {[4, 8, 16].map(n => <button key={n} aria-pressed={size === n} onClick={() => setSize(n)}>{translate("{count} titles", { count: n })}</button>)}
+      </div>
+      {(data.results.filter(t => t.poster_path).length < size) && <p className="muted center">{translate("Not enough titles here. Try another genre.")}</p>}
+      <div className="row center"><button className="pill gold" disabled={data.results.filter(t => t.poster_path).length < size} onClick={startKnockout}>{translate("Start knockout")}</button></div>
+    </div> : koChampion ? <div className="ko-champion">
+      <Icon name="trophy" size={44} />
+      <p className="gold-text">{translate("Champion")}</p>
+      <h2>{nameOf(koChampion)}</h2>
+      <p className="muted center">{translate("Your champion is {name}.", { name: nameOf(koChampion) })}</p>
+      <div className="row center"><a className="pill gold" href={`#title/${kind}/${koChampion.id}`}>{translate("Details")}</a><button className="pill" onClick={() => { resetBracket(); }}>{translate("Play again")}</button></div>
+    </div> : koPair && koPair[0] && koPair[1] ? <>
+      <p className="muted center">{translate("Knockout: {round} · {left} left. Tap the one you’d rather watch.", { round: koRoundName, left: bracket!.length - koWinners.length })}</p>
+      <div className="duel">{[koPair[0], koPair[1]].map(t => duelCard(t, () => pickKo(t)))}<span className="vs">VS</span></div>
+    </> : <p>{translate("Not enough titles here. Try another genre.")}</p>}
   </>);
 }
 
@@ -194,7 +239,8 @@ function Detective() {
   if (!data) return <Wait error={error} />;
   const four = data.results.slice(round.i, round.i + 4);
   const answer = four[round.i % four.length];
-  const clue = nameOf(answer).split(/[^\p{L}\p{M}\p{N}]+/u).filter(w => w.length > 2).reduce((o, w) => o.replace(new RegExp(w, "gi"), "____"), answer.overview);
+  const clueWords = [answer.title ?? answer.name ?? "", titleName(answer)].flatMap(n => n.split(/[^\p{L}\p{M}\p{N}]+/u)).filter(w => w.length > 2);
+  const clue = clueWords.reduce((o, w) => o.replace(new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), "____"), answer.overview);
   function guess(id: number) {
     const right = id === answer.id, n = right ? streak + 1 : 0;
     setRound({ ...round, picked: id }); setStreak(n);
@@ -259,10 +305,16 @@ function Journey() {
 
 export function ActivityStats() {
   const [s] = useStore();
-  return (<section><h2>{translate("Your activity")}</h2>
-    <p>{translate("Swipes: {swipes}. Liked: {liked}. Battles: {battles}. Best Detective streak: {best}. Journey films done: {done}.", { swipes: s.swipes, liked: s.liked.length, battles: s.battles.length, best: s.best, done: s.done.length })}</p>
-    {s.liked.length > 0 && <><h3>{translate("Recently liked")}</h3><ul>{s.liked.slice(-10).reverse().map(l => <li key={l.kind + l.id}><a href={`#title/${l.kind}/${l.id}`}>{l.name}</a></li>)}</ul></>}
-    <Ranking battles={s.battles} />
+  const cells: [string, number][] = [
+    [translate("Swipes"), s.swipes],
+    [translate("Liked"), s.liked.length],
+    [translate("Battles"), s.battles.length],
+    [translate("Best Detective streak"), s.best],
+    [translate("Journey films done"), s.done.length],
+  ];
+  return (<section className="prog-card"><h2>{translate("Your activity")}</h2>
+    <dl className="prog-counters prog-counters-inline">{cells.map(([label, value]) => <div key={label}><dd>{value}</dd><dt>{label}</dt></div>)}</dl>
+    {s.liked.length > 0 && <><h3>{translate("Recently liked")}</h3><ul className="prog-liked">{s.liked.slice(-10).reverse().map(l => <li key={l.kind + l.id}><a href={`#title/${l.kind}/${l.id}`}>{l.name}</a></li>)}</ul></>}
   </section>);
 }
 
@@ -270,7 +322,13 @@ const tools = { swipe: ["Movie Swipe", Swipe], journey: ["Movie Journey", Journe
 
 export default function Activities({ tool }: { tool?: string }) {
   const found = tools[tool as keyof typeof tools];
-  if (!found) return <><h1>{translate("Activities")}</h1><ActivityCards /></>;
+  if (!found) return <>
+    <section className="banner banner-small"><h1>{translate("Activities")}</h1><p>{translate("Five ways to find your next watch.")}</p></section>
+    <ActivityCards />
+  </>;
   const [name, Tool] = found;
-  return <><h1>{translate(name)}</h1><a href="#activities">{translate("← All activities")}</a><Tool key={tool} /></>;
+  return <>
+    <div className="cine-bar"><a className="cine-back" href="#activities" aria-label={translate("Back")}><Icon name="back" /></a><h1>{translate(name)}</h1></div>
+    <Tool key={tool} />
+  </>;
 }

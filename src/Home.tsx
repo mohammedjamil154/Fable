@@ -1,30 +1,29 @@
 import { t } from "./i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { img, useTmdb, type Kind, type Page, type Title } from "./tmdb";
+import { img, titleName, useTmdb, type Detail, type Kind, type Page, type Title } from "./tmdb";
 import { keyOf, saveTitle, useData } from "./store";
 import { runsFor } from "./Stats";
-import { Moon } from "./Bits";
+import { HeroArt, Icon, type IconName } from "./Art";
 import { ActivityCards } from "./Activities";
-const genres: [string, number][] = [["Action", 28], ["Comedy", 35], ["Historical", 36], ["Drama", 18], ["Sci-fi", 878], ["Fantasy", 14], ["Musical", 10402]];
+const genres: [string, number][] = [["Action", 28], ["Comedy", 35], ["Drama", 18], ["Sci-fi", 878], ["Thriller", 53], ["Historical", 36], ["Fantasy", 14], ["Musical", 10402]];
 const Shelf = ({ title, kind, path, params, all }: { title: string; kind: Kind; path: string; params?: Record<string, string>; all: string }) => {
   const { data, error } = useTmdb<Page>(path, params);
   const row = useRef<HTMLDivElement>(null);
   const move = (step: number) => row.current?.scrollBy({ left: step * row.current.clientWidth * 0.8 * (document.documentElement.dir === "rtl" ? -1 : 1), behavior: "smooth" });
-  return (<section><div className="head"><h2>{title}</h2><span className="tools"><a className="muted" href={all}>{t("See all")}</a><button className="arrow" aria-label={t("Previous")} onClick={() => move(-1)}>‹</button><button className="arrow" aria-label={t("Next")} onClick={() => move(1)}>›</button></span></div>
+  return (<section><div className="head"><h2>{title}</h2><span className="tools"><a className="more" href={all}>{t("See all")}<Icon name="arrow" size={18} /></a><button className="arrow" aria-label={t("Previous")} onClick={() => move(-1)}>‹</button><button className="arrow" aria-label={t("Next")} onClick={() => move(1)}>›</button></span></div>
     {error ? <p role="alert">{t(error)}</p> : !data ? <p role="status">{t("Loading…")}</p> :
       <div className="shelf" ref={row}>{data.results.slice(0, 20).map(titleItem => {
-        const name = titleItem.title ?? titleItem.name ?? t("Untitled");
+        const name = titleName(titleItem) || t("Untitled");
         const year = (titleItem.release_date ?? titleItem.first_air_date ?? "").slice(0, 4);
-        return <a key={titleItem.id} className="card" href={`#title/${kind}/${titleItem.id}`}>
+        return <a key={titleItem.id} className="card home-card" href={`#title/${kind}/${titleItem.id}`} aria-label={name}>
           <div className="art poster card-media">
-            {titleItem.poster_path && <img src={img(titleItem.poster_path)} alt="" loading="lazy" />}
-            {titleItem.vote_count > 0 && <span className="card-rating">★ {titleItem.vote_average.toFixed(1)}</span>}
+            {titleItem.poster_path ? <img src={img(titleItem.poster_path)} alt="" loading="lazy" /> : <span className="card-name">{name}</span>}
+            {titleItem.vote_count > 0 && <span className="card-rating home-card-rating" dir="ltr"><i aria-hidden="true">★</i> {titleItem.vote_average.toFixed(1)}</span>}
           </div>
-          <div className="card-info">
-            <p dir="auto" className="card-title">{name}</p>
-            <p className="card-meta muted">{year} <span aria-hidden="true">·</span> {t(kind === "movie" ? "Film" : "TV")}</p>
-            <p dir="auto" className="muted clamp card-description">{titleItem.overview || t("No synopsis available.")}</p>
-          </div>
+          <span className="home-card-meta">
+            <strong><bdi>{name}</bdi></strong>
+            <small>{year ? `${year} · ` : ""}{t(kind === "movie" ? "Film" : "TV")}</small>
+          </span>
         </a>;
       })}</div>}
   </section>);
@@ -39,7 +38,7 @@ function PickForTonight() {
   const candidates = useMemo(() => [
     ...(movies.data?.results ?? []).map(title => ({ kind: "movie" as const, title })),
     ...(shows.data?.results ?? []).map(title => ({ kind: "tv" as const, title })),
-  ].filter(item => Boolean(item.title.poster_path)), [movies.data, shows.data]);
+  ].filter(item => Boolean(item.title.backdrop_path)), [movies.data, shows.data]);
   const [pick, setPick] = useState<Pick | null>(null);
 
   useEffect(() => {
@@ -51,41 +50,64 @@ function PickForTonight() {
     const message = ready
       ? movies.error || shows.error || "No suggestions are available right now."
       : "Finding a film or series for you…";
-    return <section className="art hero pick-hero"><div><h1>{t("Pick for tonight")}</h1><p role={ready ? "alert" : "status"}>{t(message)}</p></div></section>;
+    return <section className="tonight tonight-loading" aria-busy={!ready}><p className="tonight-kicker"><Icon name="star" size={18} />{t("PICK FOR TONIGHT")}</p><p role={ready ? "alert" : "status"}>{t(message)}</p><span className="tonight-shimmer" aria-hidden="true" /></section>;
   }
 
   const title = pick.title;
-  const name = title.title ?? title.name ?? t("Untitled");
-  const savedKey = keyOf(pick.kind, title.id);
-  const inWatchlist = Boolean(data.titles[savedKey]?.watchlist);
-  const detailHref = `#title/${pick.kind}/${title.id}`;
-  const facts = [t(pick.kind === "movie" ? "Movie" : "TV series"), (title.release_date ?? title.first_air_date ?? "").slice(0, 4), title.vote_count ? `★ ${title.vote_average.toFixed(1)}` : ""].filter(Boolean).join(" · ");
+  const name = titleName(title) || t("Untitled");
+  const inWatchlist = Boolean(data.titles[keyOf(pick.kind, title.id)]?.watchlist);
+  const year = (title.release_date ?? title.first_air_date ?? "").slice(0, 4);
   const anotherPick = () => {
     const otherCandidates = candidates.filter(item => item.kind !== pick.kind || item.title.id !== title.id);
     const pool = otherCandidates.length ? otherCandidates : candidates;
     setPick(pool[Math.floor(Math.random() * pool.length)] ?? null);
   };
-  const toggleWatchlist = () => saveTitle({ kind: pick.kind, tmdb_id: title.id, title: name, poster_path: title.poster_path }, { watchlist: !inWatchlist });
 
-  return (<section className="art hero pick-hero">
-    <div className="pick-layout">
-      <a className="art poster pick-art" href={detailHref} aria-label={t("Open {name} details", { name })}>
-        {title.poster_path && <img src={img(title.poster_path)} alt={`${name} poster`} />}
-      </a>
-      <div className="pick-copy">
-        <p className="pick-kicker">{t("PICK FOR TONIGHT")}</p>
-        <h1 dir="auto">{name}</h1>
-        <p className="muted">{facts}</p>
-        <p dir="auto" className="clamp">{title.overview || t("No synopsis available.")}</p>
-      </div>
-      <div className="row pick-actions">
-        <a className="pill gold primary" href={detailHref}>{t("Details & where to watch")}</a>
-        <button className={`pill${inWatchlist ? " saved" : ""}`} aria-pressed={inWatchlist} aria-label={t(inWatchlist ? "Remove {name} from your watchlist" : "Add {name} to your watchlist", { name })} onClick={toggleWatchlist}>
-          {t(inWatchlist ? "In watchlist" : "Add to watchlist")}
-        </button>
-        <button className="link" onClick={anotherPick} disabled={candidates.length < 2}>{t("Pick another")}</button>
-      </div>
+  return (<section className="tonight">
+    {title.backdrop_path && <img className="tonight-art" src={img(title.backdrop_path, 780)} alt="" />}
+    <p className="tonight-kicker"><Icon name="star" size={18} />{t("PICK FOR TONIGHT")}</p>
+    <h2 dir="auto">{name}</h2>
+    <p className="tonight-facts">{title.vote_count > 0 && <span className="star">★ {title.vote_average.toFixed(1)}</span>}<span>{year}</span></p>
+    <div className="tonight-actions">
+      <a className="tonight-play" href={`#title/${pick.kind}/${title.id}`}><Icon name="play" size={20} />{t("Play Now")}</a>
+      <button type="button" className="tonight-next" aria-label={t("Pick another")} title={t("Pick another")} onClick={anotherPick} disabled={candidates.length < 2}><Icon name="arrow" /></button>
     </div>
+    <button type="button" className="tonight-save" aria-pressed={inWatchlist} aria-label={t(inWatchlist ? "Remove {name} from your watchlist" : "Add {name} to your watchlist", { name })} onClick={() => saveTitle({ kind: pick.kind, tmdb_id: title.id, title: name, poster_path: title.poster_path }, { watchlist: !inWatchlist })}><Icon name="bookmark" /></button>
+  </section>);
+}
+
+function Hero() {
+  const { showBannerArt } = useData();
+  return (<section className="banner">
+    {showBannerArt !== false && <HeroArt variant="home" />}
+    <p className="eyebrow banner-eyebrow">{t("Explore")}</p>
+    <h1>{t("Find Your Next Film.")}</h1>
+    <p>{t("Dive into the world of cinema.")}</p>
+  </section>);
+}
+
+function Unfinished({ id, done }: { id: string; done: number }) {
+  const d = useData();
+  const show = useTmdb<Detail>(`tv/${id}`).data;
+  const total = show?.number_of_episodes ?? 0;
+  if (!show || done >= total || d.titles[`tv:${id}`]?.watched_at) return null;
+  const art = show.backdrop_path ?? show.poster_path;
+  const count = t("{count} of {total} episodes watched", { count: done, total });
+  return (<a href={`#title/tv/${id}`}>
+    <span className="continue-art">{art && <img src={img(art)} alt="" loading="lazy" />}</span>
+    <strong><bdi>{titleName(show)}</bdi></strong>
+    <progress value={done} max={total} aria-label={count} />
+    <small>{count}</small>
+  </a>);
+}
+
+function ContinueWatching() {
+  // Specials (season 0) are not part of TMDB's episode total.
+  const shows = Object.entries(useData().episodes).map(([id, keys]) => ({ id, done: keys.filter(k => !k.startsWith("0x")).length })).filter(s => s.done > 0);
+  if (!shows.length) return null;
+  return (<section className="continue">
+    <h2 className="eyebrow">{t("Continue watching")}</h2>
+    <div>{shows.map(s => <Unfinished key={s.id} {...s} />)}</div>
   </section>);
 }
 
@@ -93,27 +115,39 @@ function Progress() {
   const d = useData();
   const rows = Object.values(d.titles);
   const watched = rows.filter(r => r.watched_at);
-  const next = d.runs.map(r => ({ name: r.name, have: r.items.filter(i => d.titles[i.kind + ":" + i.tmdb_id]?.watched_at).length, goal: r.items.length })).filter(r => r.goal > r.have)
-    .sort((a, b) => b.have / b.goal - a.have / a.goal)[0]
-    ?? runsFor(watched).filter(([, have, goal]) => have < goal).map(([name, have, goal]) => ({ name, have, goal })).sort((a, b) => b.have / b.goal - a.have / a.goal)[0];
-  if (!rows.length) return <p className="muted">{t("Mark your first watched film to start your progress.")} <a className="link" href="#library">{t("Browse the Library")}</a></p>;
-  return (<>
-    <p className="muted">{t("{watched} watched, {watchlist} in your watchlist.", { watched: watched.length, watchlist: rows.filter(r => r.watchlist).length })}</p>
-    {next && <div className="runhead"><Moon value={next.have} max={next.goal} size={40} /><p className="muted">{t("{name}: {have} of {goal}", { ...next, name: t(next.name) })}</p></div>}
-    <p className="muted"><a href="#profile">{t("Open your profile")}</a></p>
-  </>);
+  const year = new Date().getFullYear();
+  const thisYear = watched.filter(r => r.kind === "movie" && new Date(r.watched_at!).getFullYear() === year).length;
+  const percent = Math.min(100, Math.round(thisYear / d.profile.goal * 100));
+  const challenges = runsFor(watched);
+  const stats: [IconName, string, string | number, string][] = [
+    ["clapper", "Watched", watched.length, "#profile/journey"],
+    ["bookmark", "Watchlist", rows.filter(r => r.watchlist).length, "#profile/watchlist"],
+    ["compass", "Journey", `${challenges.filter(([, have, goal]) => have >= goal).length}/${challenges.length}`, "#profile/stats"],
+  ];
+  return (<section>
+    <div className="head"><h2 className="eyebrow">{t("Your progress")}</h2><a className="more" href="#profile/stats">{t("View details")}<Icon name="arrow" size={18} /></a></div>
+    <div className="dash">
+      <div className="ring" role="img" aria-label={t("{done} of {goal} films this year", { done: thisYear, goal: d.profile.goal })} style={{ background: `conic-gradient(var(--accent) ${percent}%, #ffffff1a 0)` }}><span>{percent}%</span></div>
+      {stats.map(([icon, label, value, href]) => <a key={label} href={href}><Icon name={icon} size={22} /><b dir="ltr">{value}</b><span>{t(label)}</span></a>)}
+    </div>
+  </section>);
+}
+
+function Genre({ name, id }: { name: string; id: number }) {
+  const art = useTmdb<Page>("discover/movie", { with_genres: String(id), sort_by: "popularity.desc" }).data?.results.find(r => r.backdrop_path)?.backdrop_path;
+  return <a className="genre" href={`#library?genre=${id}`}>{art && <img src={img(art, 300)} alt="" loading="lazy" />}<span>{t(name)}</span></a>;
 }
 
 export default function Home() {
   return (<>
-    <div className="lead">
-      <PickForTonight />
-      <aside>
-        <h2>{t("Your progress")}</h2>
-        <Progress />
-      </aside>
-    </div>
-    <div className="chips">{genres.map(([g, id]) => <a key={g} className="pill" href={`#library?genre=${id}`}>{t(g)}</a>)}</div>
+    <Hero />
+    <PickForTonight />
+    <ContinueWatching />
+    <Progress />
+    <section>
+      <h2 className="eyebrow">{t("Browse by genre")}</h2>
+      <div className="genres">{genres.map(([g, id]) => <Genre key={g} name={g} id={id} />)}</div>
+    </section>
     <Shelf title={t("Trending movies")} kind="movie" path="trending/movie/week" all="#library?kind=movie" />
     <Shelf title={t("Trending TV shows")} kind="tv" path="trending/tv/week" all="#library?kind=tv" />
     <section>

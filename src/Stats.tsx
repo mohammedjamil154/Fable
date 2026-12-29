@@ -6,7 +6,17 @@ const tally = (values: string[]) => Object.entries(values.reduce<Record<string, 
 function Bars({ name, values }: { name: string; values: string[] }) {
   const top = tally(values).slice(0, 5);
   if (!top.length) return null;
-  return <div><h3>{name}</h3>{top.map(([label, n]) => <label key={label} className="bar">{t(label)} ({n})<progress value={n} max={top[0][1]} /></label>)}</div>;
+  const max = top[0][1];
+  return <section className="prog-card">
+    <h3>{name}</h3>
+    <div className="prog-bars">{top.map(([label, n]) =>
+      <div className="prog-bar-row" key={label}>
+        <span className="prog-bar-label">{t(label)}</span>
+        <span className="prog-bar-track" role="img" aria-label={t("{label} ({count})", { label: t(label), count: n })}><i style={{ width: `${Math.max(4, Math.round(n / max * 100))}%` }} /></span>
+        <b className="prog-bar-count">{n}</b>
+      </div>)}
+    </div>
+  </section>;
 }
 
 export function runsFor(watched: Saved[]): [string, number, number][] {
@@ -25,14 +35,27 @@ export default function Stats({ watched }: { watched: Saved[] }) {
   const meta = watched.flatMap(w => w.meta ? [w.meta] : []);
   const runs = runsFor(watched);
   return (<>
-    <section><h2>{t("Runs and achievements")}</h2>{runs.map(([n, have, goal]) =>
-      <label key={n} className="bar">{t("{name}: {have} of {goal}{achieved}", { name: t(n), have: Math.min(have, goal), goal, achieved: have >= goal ? ", achieved" : "" })}<progress value={Math.min(have, goal)} max={goal} /></label>)}
+    <section className="prog-card">
+      <h2>{t("Runs and achievements")}</h2>
+      <div className="prog-runs">{runs.map(([n, have, goal]) => {
+        const done = have >= goal;
+        const pct = Math.min(100, Math.round(have / goal * 100));
+        return <div className={`prog-run${done ? " done" : ""}`} key={n}>
+          <div className="prog-run-top">
+            <span className="prog-run-name">{t(n)}</span>
+            <span className="prog-run-count">{t("{have} of {goal}", { have: Math.min(have, goal), goal })}</span>
+          </div>
+          <div className="prog-track" role="progressbar" aria-label={t(n)} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${pct}%` }} /></div>
+          {done && <span className="prog-badge">✓ {t("Achieved")}</span>}
+        </div>;
+      })}
+      </div>
     </section>
-    <section className="cards">
+    <div className="prog-grid">
       <Bars name={t("Favourite genres")} values={meta.flatMap(m => m.genres)} />
       <Bars name={t("Decades")} values={meta.flatMap(m => m.year ? [m.year.slice(0, 3) + "0s"] : [])} />
       <Bars name={t("Directors and creators")} values={meta.flatMap(m => m.makers)} />
       <Bars name={t("Actors")} values={meta.flatMap(m => m.actors)} />
-    </section>
+    </div>
   </>);
 }

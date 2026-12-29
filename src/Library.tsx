@@ -1,26 +1,35 @@
 import { t } from "./i18n";
-import { getLanguage } from "./store";
-import { useState } from "react";
+import { getLanguage, useData } from "./store";
+import { useEffect, useRef, useState } from "react";
 import { useTmdb, type Kind, type Page } from "./tmdb";
 import Grid from "./Grid";
+import { HeroArt, Icon } from "./Art";
 
 // One page of 20 results. Library stacks these, so "Load more" keeps everything already loaded on screen.
 function Results({ kind, path, params, n, last, more }: { kind: Kind; path: string; params: Record<string, string>; n: number; last: boolean; more: () => void }) {
   const { data, error } = useTmdb<Page>(path, { ...params, page: String(n) });
+  const next = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!next.current || !("IntersectionObserver" in window)) return;
+    const seen = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { seen.disconnect(); more(); } }, { rootMargin: "400px" });
+    seen.observe(next.current);
+    return () => seen.disconnect();
+  }, [data, last]);
   if (error) return <p role="alert">{t(error)}</p>;
-  if (!data) return <p role="status">{t("Loading…")}</p>;
+  if (!data) return <div className="lib-grid skeleton-grid" role="status" aria-label={t("Loading…")}>{Array.from({ length: 10 }).map((_, i) => <span key={i} className="skeleton-card" />)}</div>;
   if (!data.results.length) return n === 1 ? <p>{t("Nothing matched. Try a different search or filter.")}</p> : null;
   const left = Math.min(data.total_pages, 500) - n; // TMDB serves at most 500 pages (10,000 titles) per search
   return (<>
     <Grid kind={kind} titles={data.results} />
     {last && <div className="row">
-      {left > 0 ? <button className="pill gold" onClick={more}>{t("Load more")}</button> : <p className="muted">{t("That’s everything TMDB lists for this search. Narrow it with a genre, year or country to see other titles.")}</p>}
+      {left > 0 ? <button ref={next} className="pill gold" onClick={more}>{t("Load more")}</button> : <p className="muted">{t("That’s everything TMDB lists for this search. Narrow it with a genre, year or country to see other titles.")}</p>}
       {data.total_results > 0 && <p className="muted">{t("{count} titles found", { count: data.total_results.toLocaleString() })}</p>}
     </div>}
   </>);
 }
 
 export default function Library() {
+  const { showBannerArt } = useData();
   // Links such as #library?genre=28 or #library?person=525&who=Christopher%20Nolan&role=with_crew pre-set the filters.
   const [init] = useState(() => new URLSearchParams(location.hash.split("?")[1] ?? ""));
   const [kind, setKind] = useState<Kind>(init.get("kind") === "tv" && !init.get("who") ? "tv" : "movie");
@@ -29,6 +38,7 @@ export default function Library() {
   const [year, setYear] = useState("");
   const [sort, setSort] = useState(["popularity.desc", "date", "vote_average.desc"].includes(init.get("sort") ?? "") ? init.get("sort")! : "popularity.desc");
   const [page, setPage] = useState(1);
+  const [open, setOpen] = useState(!!(init.get("genre") || init.get("who")));
   const [country, setCountry] = useState("");
   const [language, setLanguage] = useState("");
   const [name, setName] = useState(init.get("who") ?? "");
@@ -55,14 +65,22 @@ export default function Library() {
   const change = (fn: (v: string) => void) => (e: { target: { value: string } }) => { fn(e.target.value); setPage(1); };
 
   return (<>
-    <div className="row">{(["movie", "tv"] as Kind[]).map(k =>
-      <button key={k} className={"pill" + (k === kind ? " gold" : "")} aria-pressed={k === kind} onClick={() => { setKind(k); setGenre(""); setPage(1); }}>{t(k === "movie" ? "Movies" : "TV Shows")}</button>)}
+    <section className="banner banner-library">
+      {showBannerArt !== false && <HeroArt variant="library" />}
+      <h1>{t("Library")}</h1>
+      <p>{t("Explore thousands of films and shows.")}</p>
+    </section>
+    <div className="segment">{(["movie", "tv"] as Kind[]).map(k =>
+      <button key={k} type="button" aria-pressed={k === kind} onClick={() => { setKind(k); setGenre(""); setPage(1); }}><Icon name={k === "movie" ? "reel" : "tv"} />{t(k === "movie" ? "Movies" : "TV Shows")}</button>)}
     </div>
-    <form className="filters" onSubmit={e => { e.preventDefault(); setQuery(String(new FormData(e.currentTarget).get("q")).trim()); setPage(1); }}>
-      <input name="q" type="search" placeholder={t("Search by title")} aria-label={t("Search by title")} defaultValue={query} autoFocus={init.get("focus") === "1"} onChange={e => { if (!e.target.value) { setQuery(""); setPage(1); } }} />
-      <button className="pill">{t("Search")}</button>
-    </form>
-    <details className="tune" open={!!(init.get("genre") || init.get("who"))}><summary>{t("Filters")}</summary>
+    <div className="lib-tools">
+      <form className="lib-search" role="search" onSubmit={e => { e.preventDefault(); setQuery(String(new FormData(e.currentTarget).get("q")).trim()); setPage(1); }}>
+        <Icon name="search" size={22} />
+        <input name="q" type="search" enterKeyHint="search" placeholder={t("Search in library…")} aria-label={t("Search by title")} defaultValue={query} autoFocus={init.get("focus") === "1"} onChange={e => { if (!e.target.value) { setQuery(""); setPage(1); } }} />
+      </form>
+      <button type="button" className="lib-filter" aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="sliders" size={22} />{t("Filters")}</button>
+    </div>
+    <div className="lib-panel" hidden={!open}>
     <div className="filters">
       <select aria-label={t("Genre")} value={genre} disabled={!!query} onChange={change(setGenre)}><option value="">{t("All genres")}</option>{genres.data?.genres.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}</select>
       <input aria-label={t("Release year")} placeholder={t("Year")} inputMode="numeric" maxLength={4} value={year} disabled={!!query} onChange={change(setYear)} />
@@ -77,7 +95,7 @@ export default function Library() {
       <input aria-label={t("Person’s name")} placeholder={t("Person’s name")} value={name} onChange={e => { setName(e.target.value); if (!e.target.value) { setWho(""); setPid(""); } }} />
       <button className="pill">{t("Filter")}</button>{who && person && <p>{t("Showing titles with {name}", { name: person.name })}</p>}
     </form>}
-    </details>
+    </div>
     {kind === "movie" && !query && who && !person ? <p role="status">{t(search.error ?? (search.data ? "No one found by that name." : "Loading…"))}</p> :
     Array.from({ length: page }, (_, i) => <Results key={i} kind={kind} path={`${query ? "search" : "discover"}/${kind}`} params={params} n={i + 1} last={i + 1 === page} more={() => setPage(page + 1)} />)}
   </>);

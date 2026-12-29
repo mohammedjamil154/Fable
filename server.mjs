@@ -2,6 +2,19 @@ import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import { extname, resolve, sep } from "node:path";
 import tmdbRequest from "./lib/tmdb.js";
+import { handleAuth } from "./lib/auth.js";
+import { resolveDownload } from "./lib/download.js";
+import { resolveWatch } from "./lib/watch.js";
+
+// Load .env (TMDB_API_KEY etc.) when present, without overriding real env vars.
+try {
+  const envText = await readFile(resolve(".env"), "utf8").catch(() => "");
+  for (const line of envText.split(/\r?\n/)) {
+    const m = line.match(/^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/);
+    if (!m || process.env[m[1]] !== undefined) continue;
+    process.env[m[1]] = m[2].replace(/^["']|["']$/g, "");
+  }
+} catch { /* .env is optional */ }
 
 const root = resolve("dist");
 const healthPath = "/_fable/health";
@@ -20,6 +33,11 @@ const mimeTypes = {
 async function handle(req, res) {
   const url = new URL(req.url ?? "/", "http://localhost");
 
+  if (url.pathname.startsWith("/api/auth")) {
+    await handleAuth(req, res, url.pathname);
+    return;
+  }
+
   if (url.pathname === healthPath) {
     res.writeHead(204);
     res.end();
@@ -34,6 +52,38 @@ async function handle(req, res) {
     if (result.cache) headers["Cache-Control"] = "public, s-maxage=600";
     res.writeHead(result.status, headers);
     res.end(JSON.stringify(result.body));
+    return;
+  }
+
+  if (url.pathname === "/api/download") {
+    const target = await resolveDownload(url.searchParams.get("site") ?? "", {
+      title: url.searchParams.get("title") ?? "",
+      year: url.searchParams.get("year") ?? "",
+      kind: url.searchParams.get("kind") ?? "movie",
+      tmdbId: url.searchParams.get("tmdbId") ?? "",
+    });
+    if (!target) {
+      res.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" });
+      res.end("Unknown download site");
+      return;
+    }
+    res.writeHead(302, { Location: target, "Cache-Control": "no-store" });
+    res.end();
+    return;
+  }
+
+  if (url.pathname === "/api/watch") {
+    const target = await resolveWatch(url.searchParams.get("site") ?? "", {
+      kind: url.searchParams.get("kind") ?? "movie",
+      tmdbId: url.searchParams.get("tmdbId") ?? "",
+    });
+    if (!target) {
+      res.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" });
+      res.end("Unknown watch site");
+      return;
+    }
+    res.writeHead(302, { Location: target, "Cache-Control": "no-store" });
+    res.end();
     return;
   }
 

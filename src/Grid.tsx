@@ -1,19 +1,21 @@
 import { t as translate } from "./i18n";
-import { img, type Kind, type Title } from "./tmdb";
-export default function Grid({ kind, titles }: { kind: Kind; titles: Title[]; variant?: "poster" | "landscape" }) {
-  return <div className="grid">{titles.map(title => {
-    const name = title.title ?? title.name ?? translate("Untitled");
+import { Icon } from "./Art";
+import { keyOf, saveTitle, useData } from "./store";
+import { img, titleName, type Kind, type Title } from "./tmdb";
+
+export default function Grid({ kind, titles }: { kind: Kind; titles: Title[] }) {
+  const { titles: saved } = useData();
+  return <div className="lib-grid">{titles.map(title => {
+    const name = titleName(title) || translate("Untitled");
     const year = (title.release_date ?? title.first_air_date ?? "").slice(0, 4);
-    return <a key={title.id} className="card grid-card" href={`#title/${kind}/${title.id}`}>
-      <div className="art poster card-media">
+    const on = !!saved[keyOf(kind, title.id)]?.watchlist;
+    return <div key={title.id} className="tile">
+      <a href={`#title/${kind}/${title.id}`}>
         {title.poster_path && <img src={img(title.poster_path)} alt="" loading="lazy" />}
-        {title.vote_count > 0 && <span className="card-rating">★ {title.vote_average.toFixed(1)}</span>}
-      </div>
-      <div className="card-info">
-        <p dir="auto" className="card-title">{name}</p>
-        <p className="card-meta muted">{year} <span aria-hidden="true">·</span> {translate(kind === "movie" ? "Film" : "TV")}</p>
-        <p dir="auto" className="muted clamp card-description">{title.overview || translate("No synopsis available.")}</p>
-      </div>
-    </a>;
+        {title.vote_count > 0 && <span className="tile-rating"><i aria-hidden="true">★</i> {title.vote_average.toFixed(1)}</span>}
+        <span className="tile-text"><strong><bdi>{name}</bdi></strong><small>{year ? `${year} · ` : ""}{translate(kind === "movie" ? "Film" : "TV")}</small></span>
+      </a>
+      <button type="button" aria-pressed={on} aria-label={translate(on ? "Remove {name} from your watchlist" : "Add {name} to your watchlist", { name })} onClick={() => saveTitle({ kind, tmdb_id: title.id, title: name, poster_path: title.poster_path }, { watchlist: !on })}><Icon name={on ? "saved" : "bookmark"} size={22} /></button>
+    </div>;
   })}</div>;
 }

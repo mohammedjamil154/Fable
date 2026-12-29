@@ -1,10 +1,10 @@
 import { t as translate } from "./i18n";
 import { useState } from "react";
-import { img, useTmdb, type Kind, type Page, type Title } from "./tmdb";
+import { img, titleName, useTmdb, type Kind, type Page, type Title } from "./tmdb";
 import type { Pin } from "./store";
 
 export interface Found { kind: Kind; t: Title }
-export const pinOf = ({ kind, t }: Found): Pin => ({ kind, tmdb_id: t.id, title: t.title ?? t.name ?? "", poster_path: t.poster_path });
+export const pinOf = ({ kind, t }: Found): Pin => ({ kind, tmdb_id: t.id, title: titleName(t), poster_path: t.poster_path });
 
 // Search box that finds movies and TV shows and hands the chosen one back.
 export function TitlePicker({ onPick, label = "Search for a film or show" }: { onPick: (f: Found) => void; label?: string }) {
@@ -25,7 +25,7 @@ export function TitlePicker({ onPick, label = "Search for a film or show" }: { o
     <ul className="found">{found.map(({ kind, t }) => <li key={kind + t.id}>
       <button type="button" onClick={() => onPick({ kind, t })}>
         <span className="art thumb">{t.poster_path && <img src={img(t.poster_path, 92)} alt="" />}</span>
-        <span>{t.title ?? t.name} <span className="muted">{(t.release_date ?? t.first_air_date ?? "").slice(0, 4)} {kind === "tv" ? translate("TV") : translate("Film")}</span></span>
+        <span><bdi>{titleName(t)}</bdi> <span className="muted">{(t.release_date ?? t.first_air_date ?? "").slice(0, 4)} {kind === "tv" ? translate("TV") : translate("Film")}</span></span>
       </button></li>)}</ul>
   </div>);
 }

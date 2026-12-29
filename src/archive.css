@@ -1,0 +1,305 @@
+/* ===== The Archive shelf (design supplied by the user) ===== */
+.archive-page { max-width: 560px; margin: 0 auto; width: 100%; }
+.archive-empty-note { text-align: center; margin-top: 16px; color: var(--muted); }
+
+/* Wide screens (laptop / tablet landscape): the photo layout — hero with
+   stats, filter pills, a wide shelf and a floating detail panel beside it.
+   Below 1024px everything stacks back into the single-column mobile shelf. */
+@media (min-width: 1024px) {
+  .cine-archive main { max-width: 1440px; }
+  .archive-page { max-width: none; }
+  .arch-hero { display: flex; align-items: center; gap: 48px; padding: 10px 4px 20px; }
+  .arch-hero-title { flex: 1 1 auto; min-width: 0; }
+  .arch-kicker { margin: 0; font: 600 15px var(--head, Oswald), sans-serif; letter-spacing: .55em; color: var(--soft); }
+  .arch-hero-title h1 { margin: 2px 0 0; font: 400 clamp(44px, 5.2vw, 72px)/1.05 "Cinzel", "Playfair Display", Georgia, serif; letter-spacing: .06em; color: var(--text); }
+  .arch-sub { margin: 8px 0 0; font: 500 12px var(--sans, system-ui), sans-serif; letter-spacing: .42em; color: var(--soft); }
+  .arch-stats { display: flex; flex: none; }
+  .arch-stats div { padding: 2px 28px; text-align: center; }
+  .arch-stats div + div { border-inline-start: 1px solid var(--rule); }
+  .arch-stats b { display: block; font: 600 clamp(26px, 2.6vw, 38px)/1.1 "Cinzel", Georgia, serif; color: var(--text); }
+  .arch-stats span { font-size: 13px; color: var(--soft); }
+  .arch-filters { display: flex; flex-wrap: wrap; gap: 10px; margin: 6px 0 22px; }
+  .arch-filters button { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--rule); background: color-mix(in srgb, var(--panel) 88%, transparent); color: var(--text); font: 500 14px var(--sans, system-ui), sans-serif; cursor: pointer; transition: background .2s, border-color .2s; }
+  .arch-filters button:hover { border-color: color-mix(in srgb, var(--text) 35%, transparent); }
+  .arch-filters button.on { background: var(--text); color: var(--bg); border-color: transparent; font-weight: 600; }
+  .arch-main { display: flex; gap: 20px; align-items: flex-start; container-type: inline-size; }
+  .arch-groups { flex: 1 1 auto; min-width: 0; }
+  .arch-panel { --mu: calc((100cqw - 316px) / 852); position: sticky; top: calc(84px + var(--ptop, 0px)); flex: 0 0 296px; width: 296px; box-sizing: border-box; padding: 22px; border-radius: 18px; background: color-mix(in srgb, var(--panel) 94%, #000); border: 1px solid var(--rule); box-shadow: 0 18px 44px #0009; }
+  .arch-panel-genres { margin: 0 0 6px; font: 600 10.5px var(--sans, system-ui), sans-serif; letter-spacing: .28em; color: var(--soft); }
+  .arch-panel h2 { margin: 0; font: 600 30px/1.15 "Cormorant Garamond", Georgia, serif; color: var(--text); overflow-wrap: anywhere; }
+  .arch-panel-facts { margin: 8px 0 0; font-size: 13.5px; color: var(--soft); }
+  .arch-panel-overview { margin: 14px 0 0; font-size: 14px; line-height: 1.6; color: var(--soft); display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+  .arch-panel-actions { display: grid; gap: 4px; margin-top: 18px; border-top: 1px solid var(--rule); padding-top: 14px; }
+  .arch-panel-actions a, .arch-panel-actions button { display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 6px 8px; border: 0; border-radius: 10px; background: none; color: var(--text); font: 500 14.5px var(--sans, system-ui), sans-serif; text-decoration: none; cursor: pointer; text-align: start; }
+  .arch-panel-actions a:hover, .arch-panel-actions button:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
+  .arch-collections { margin-top: 34px; }
+  .arch-collections-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .arch-collections-head h2 { margin: 0; font: 600 13px var(--sans, system-ui), sans-serif; letter-spacing: .34em; color: var(--text); }
+  .arch-collections-head a { color: var(--soft); font-size: 13.5px; text-decoration: none; }
+  .arch-collections-row { display: flex; gap: 14px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: none; }
+  .arch-collections-row::-webkit-scrollbar { display: none; }
+  .arch-collection-card { display: flex; align-items: center; gap: 14px; flex: 0 0 258px; padding: 12px; border-radius: 16px; border: 1px solid var(--rule); background: color-mix(in srgb, var(--panel) 88%, transparent); color: var(--text); cursor: pointer; text-align: start; }
+  .arch-collection-card:hover { border-color: color-mix(in srgb, var(--text) 35%, transparent); }
+  .arch-collection-thumb { width: 54px; height: 54px; flex: none; border-radius: 10px; overflow: hidden; background: #241a15; }
+  .arch-collection-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .arch-collection-text { min-width: 0; }
+  .arch-collection-text b { display: block; font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .arch-collection-text small { color: var(--soft); font-size: 12.5px; }
+}
+
+/* Mobile / tablet portrait: the original single-column shelf. */
+@media (min-width: 700px) and (max-width: 1023px) { .arch-shelfbox { max-width: 560px; } }
+@media (max-width: 1023px) {
+  .archive-head { text-align: center; margin-bottom: 6px; }
+  .archive-head h1 { font-size: clamp(26px, 6vw, 34px); margin: 0; }
+  .archive-head p { color: var(--muted); margin: 6px 0 0; font-size: 14px; }
+  .arch-hero-title { text-align: center; }
+  .arch-hero-title h1 { margin: 0; font-size: clamp(26px, 6vw, 34px); }
+  .arch-sub { color: var(--muted); margin: 6px 0 0; font-size: 12px; letter-spacing: .3em; }
+  .arch-stats { display: flex; justify-content: center; gap: 26px; margin-top: 12px; text-align: center; }
+  .arch-stats b { display: block; font-size: 20px; }
+  .arch-stats span { color: var(--muted); font-size: 12px; }
+  .arch-filters { display: flex; gap: 8px; overflow-x: auto; padding: 12px 2px 14px; scrollbar-width: none; }
+  .arch-filters::-webkit-scrollbar { display: none; }
+  .arch-filters button { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 15px; border-radius: 999px; border: 1px solid var(--rule); background: var(--panel); color: var(--text); font: 500 13.5px var(--sans, system-ui), sans-serif; cursor: pointer; }
+  .arch-filters button.on { background: var(--text); color: var(--bg); border-color: transparent; font-weight: 600; }
+  .arch-panel { display: none; }
+  .arch-collections { margin-top: 26px; }
+  .arch-collections-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .arch-collections-head h2 { margin: 0; font-size: 12px; letter-spacing: .3em; }
+  .arch-collections-head a { color: var(--muted); font-size: 13px; text-decoration: none; }
+  .arch-collections-row { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+  .arch-collections-row::-webkit-scrollbar { display: none; }
+  .arch-collection-card { display: flex; align-items: center; gap: 12px; flex: 0 0 230px; padding: 10px; border-radius: 14px; border: 1px solid var(--rule); background: var(--panel); color: var(--text); cursor: pointer; text-align: start; }
+  .arch-collection-thumb { width: 48px; height: 48px; flex: none; border-radius: 8px; overflow: hidden; background: #241a15; }
+  .arch-collection-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .arch-collection-text { min-width: 0; }
+  .arch-collection-text b { display: block; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .arch-collection-text small { color: var(--muted); font-size: 12px; }
+}
+
+.arch-group-title { margin: 0 0 10px; font: 600 15px var(--sans, system-ui), sans-serif; letter-spacing: .06em; color: var(--text); }
+.arch-group-title span { color: var(--soft); font-weight: 400; font-size: 13px; }
+.arch-group + .arch-group { margin-top: 30px; }
+
+/* The shelf unit. --u scales the whole 852-wide reference design; on wide
+   screens the unit is sized from the groups column (see .arch-main). */
+.arch-shelfbox { container-type: inline-size; max-width: 430px; margin: 0 auto; width: 100%; }
+@media (min-width: 1024px) { .arch-shelfbox { max-width: none; } }
+.arch-shelf {
+  --u: calc(100cqw / 852);
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #120b08;
+  font-family: Oswald, "Arial Narrow", sans-serif;
+  box-shadow: 0 24px 60px #000a, 0 0 0 1px #ffffff12;
+}
+@media (min-width: 1024px) { .arch-shelf { --u: calc((100cqw) / 852); } }
+.arch-wood {
+  position: absolute; left: 0; right: 0; z-index: 2;
+  height: calc(var(--u) * 28);
+  background:
+    repeating-linear-gradient(178deg, #0000 0 3px, #0002 4px, #0000 7px),
+    linear-gradient(180deg, #5c3622 0 11%, #3d2216 26%, #25140c 68%, #190d08 100%);
+  box-shadow:
+    inset 0 1px 0 #ffd9b438,
+    inset 0 -2px 3px #000b,
+    0 calc(var(--u) * 12) calc(var(--u) * 16) #000d;
+}
+.arch-wood-top { height: calc(var(--u) * 33); }
+.arch-wood-low { height: calc(var(--u) * 30); }
+.arch-side {
+  position: absolute; top: 0; bottom: 0; width: calc(var(--u) * 11); z-index: 3;
+  background: linear-gradient(90deg, #1c0f09, #3f2417 50%, #1c0f09);
+  box-shadow: inset 0 0 calc(var(--u) * 8) #000a;
+}
+.arch-row {
+  position: absolute;
+  left: calc(var(--u) * 38); right: calc(var(--u) * 27);
+  height: calc(var(--u) * 306);
+  display: flex; align-items: flex-end; justify-content: flex-start;
+  gap: calc(var(--u) * 2.4);
+  /* Fixed spine width: 17 cases fill the row (17*42 + 16*2.4 = 752.4 of the
+     787-unit row). Fewer cases simply leave the rest of the shelf empty —
+     spines never stretch to fill the row. */
+}
+.arch-disc {
+  position: relative;
+  flex: 0 0 calc(var(--u) * var(--w, 42));
+  width: calc(var(--u) * var(--w, 42));
+  min-width: 0;
+  height: calc(var(--u) * var(--h, 300));
+  padding: 0; border: 0; cursor: pointer;
+  border-radius: calc(var(--u) * 5) calc(var(--u) * 5) 2px 2px;
+  background:
+    linear-gradient(90deg, #fff3 0 3%, #fff0 14%, #0000 70%, #0009),
+    linear-gradient(#0000 55%, #0005),
+    var(--c);
+  color: var(--i);
+  font-family: inherit;
+  box-shadow: inset 0 1px 0 #fff4, 0 0 calc(var(--u) * 6) #000;
+  transition: flex-grow .35s, flex-basis .35s, width .35s, height .35s, filter .3s;
+  isolation: isolate;
+}
+.arch-disc > span { position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; }
+.arch-disc .arch-t {
+  top: calc(var(--u) * 31);
+  height: calc(var(--u) * 238);
+  max-width: calc(var(--u) * 36);
+  display: flex; align-items: center; justify-content: center;
+  overflow: hidden;
+  writing-mode: vertical-rl;
+  font-size: calc(var(--u) * var(--f, 22));
+  font-weight: var(--fw, 300);
+  font-style: var(--fst, normal);
+  letter-spacing: calc(var(--u) * var(--f, 22) * var(--ls, 0.05));
+  line-height: 1.05;
+  color: var(--i);
+  text-shadow: 0 1px 2px #000c, 0 0 6px #0009;
+  opacity: .96;
+  font-family: var(--ff, Oswald), "Arial Narrow", sans-serif;
+  z-index: 1;
+}
+/* Some spines read bottom-to-top, like real shelves where cases face both ways */
+.arch-disc.rev .arch-t { writing-mode: vertical-lr; }
+.arch-disc .arch-rule {
+  top: calc(var(--u) * 274);
+  width: calc(var(--u) * 20); height: calc(var(--u) * 2.4);
+  border-radius: 2px;
+  background: var(--acc);
+  opacity: .85;
+  box-shadow: 0 1px 1px #0009;
+  z-index: 1;
+}
+
+/* Clean Cinematic finishes: th0 = plain solid, th1 = subtle top/bottom
+   accent bands, th2 = thin frame (favourites). Patterns stay out of the way
+   so the colour + lettering do the work, like real cases. */
+.arch-disc .arch-pat { left: 0; transform: none; inset: 0; z-index: 0; pointer-events: none; }
+.arch-disc.th1 .arch-pat { background:
+  linear-gradient(var(--acc), var(--acc)) left calc(var(--u) * 26) / 100% calc(var(--u) * 3) no-repeat,
+  linear-gradient(var(--acc), var(--acc)) left calc(100% - var(--u) * 26) / 100% calc(var(--u) * 3) no-repeat;
+  opacity: .6; }
+.arch-disc.th2 .arch-pat { inset: calc(var(--u) * 7) calc(var(--u) * 4); border: calc(var(--u) * 1.8) solid color-mix(in srgb, var(--acc) 72%, transparent); border-radius: calc(var(--u) * 3); opacity: .9; }
+.arch-disc .arch-rule.s1 { width: calc(var(--u) * 3); height: calc(var(--u) * 18); border-radius: 99px; }
+.arch-disc .arch-rule.s2 { width: calc(var(--u) * 20); height: calc(var(--u) * 2); box-shadow: 0 calc(var(--u) * 5) 0 var(--acc); }
+
+.arch-disc .arch-studio-name {
+  top: calc(var(--u) * 24);
+  max-width: 92%; overflow: hidden; text-overflow: ellipsis;
+  font-size: calc(var(--u) * 7.5); font-weight: 600; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--i); opacity: .72; z-index: 1;
+  text-shadow: 0 1px 1px #000a;
+}
+.arch-disc .arch-studio-img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.arch-disc .arch-logo {
+  position: absolute;
+  top: calc(var(--u) * 10);
+  left: 50%; transform: translateX(-50%);
+  width: calc(var(--u) * 21); height: calc(var(--u) * 13);
+  display: flex; align-items: center; justify-content: center;
+  color: var(--i);
+  opacity: .66;
+  filter: drop-shadow(0 1px 0 rgba(255,255,255,.22)) drop-shadow(0 -1px 1px rgba(0,0,0,.85));
+  z-index: 1; pointer-events: none;
+}
+.arch-disc .arch-logo svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.arch-disc .arch-dvd {
+  position: absolute;
+  bottom: calc(var(--u) * 5);
+  left: 50%; transform: translateX(-50%);
+  width: calc(var(--u) * 30); height: calc(var(--u) * 12.5);
+  color: var(--i);
+  opacity: .82;
+  z-index: 1; pointer-events: none;
+  filter:
+    drop-shadow(0 1px 0 rgba(255,255,255,.26))
+    drop-shadow(0 -1px 1.2px rgba(0,0,0,.9))
+    drop-shadow(0 0 2.5px rgba(0,0,0,.55));
+}
+.arch-disc .arch-dvd path { fill: currentColor; fill-rule: evenodd; }
+.arch-disc .arch-dvdwrap { position: absolute; bottom: calc(var(--u) * 5); left: 50%; transform: translateX(-50%); width: calc(var(--u) * 30); height: calc(var(--u) * 12.5); z-index: 1; pointer-events: none; }
+.arch-disc .arch-dvdwrap .arch-dvd { position: static; transform: none; width: 100%; height: 100%; display: block; }
+.arch-disc:not(.on)::before { content: ""; position: absolute; z-index: -1;
+  inset: calc(var(--u) * 32) calc(var(--u) * 3) calc(var(--u) * 5);
+  background: var(--c);
+  box-shadow: inset 0 0 calc(var(--u) * 6) #0008, 0 -1px 0 #0009, 0 -2px 0 #fff3;
+}
+.arch-disc:not(.on)::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 2;
+  background:
+   linear-gradient(90deg, #000b 0, #fff5 5%, #fff1 9%, #0000 22%, #0000 58%, #fff1 72%, #0006 90%, #fff3 96%, #000a),
+   linear-gradient(168deg, #fff2, #0000 30%, #0000 70%, #0007),
+   url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9 .35' numOctaves='3'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 100% 100%, 100% 100%, 80px 160px;
+  mix-blend-mode: soft-light; opacity: .95;
+}
+.arch-disc.on {
+  flex: 0 0 auto;
+  /* True poster ratio (2:3): width follows the 322-unit case height so the
+     artwork is never stretched or cropped. */
+  width: calc(var(--u) * 228.3);
+  --h: 322 !important;
+  outline: 0; overflow: visible; z-index: 6;
+  border-radius: calc(var(--u) * 5) calc(var(--u) * 9) calc(var(--u) * 9) calc(var(--u) * 5);
+  background: linear-gradient(90deg, #08090a, #24262a 6%, #0d0e10 10%, #17181b);
+  box-shadow:
+    inset 0 0 0 1px #ffffff80,
+    calc(var(--u) * 5) 0 0 #3b3f45, calc(var(--u) * 6) 0 0 #ffffff66,
+    calc(var(--u) * 14) calc(var(--u) * 12) calc(var(--u) * 22) #000e,
+    0 0 calc(var(--u) * 34) #ffd9a455;
+  animation: arch-present .45s cubic-bezier(.2, .8, .25, 1);
+}
+@keyframes arch-present { from { transform: translateY(calc(var(--u) * 14)) scale(.94); } }
+.arch-disc.on > span, .arch-disc.on .arch-logo { display: none; }
+.arch-disc.on > span.arch-sleeve, .arch-disc.on > span.arch-hinge { display: block; }
+.arch-sleeve { display: none; }
+.arch-disc.on .arch-sleeve { display: block; position: absolute; overflow: hidden;
+  transform: none;
+  inset: calc(var(--u) * 7) calc(var(--u) * 6) auto calc(var(--u) * 17);
+  /* Height comes from the poster's own 2:3 ratio (width is set by the
+     left/right insets), so the full artwork shows without stretching. */
+  aspect-ratio: 2 / 3;
+  border-radius: 2px;
+  background: radial-gradient(ellipse at 50% 30%, color-mix(in srgb, var(--c), #ff5a3c 35%), var(--c) 50%, #060303);
+  box-shadow: 0 0 0 1px #000, 0 0 calc(var(--u) * 5) #000 inset;
+}
+.arch-sleeve img { position: absolute; display: block; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
+.arch-heading {
+  position: absolute; left: 5%; right: 5%; bottom: 9%; text-align: center; color: #f5ebe4;
+  font: 400 calc(var(--u) * 46) / 1 "Bebas Neue", sans-serif;
+  text-shadow: 0 2px 5px #000;
+  overflow-wrap: break-word;
+}
+.arch-hinge { display: none; }
+.arch-disc.on .arch-hinge { display: block; position: absolute; transform: none; top: calc(var(--u) * 10); bottom: calc(var(--u) * 10);
+  left: calc(var(--u) * 11); width: calc(var(--u) * 3);
+  background: linear-gradient(90deg, #000, #fff5);
+}
+.arch-disc.on::after { content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; border-radius: inherit;
+  background:
+    radial-gradient(ellipse 90% 40% at 50% 0, #ffe2b866, #0000),
+    linear-gradient(112deg, #0000 12%, #ffffff2e 13%, #ffffff12 34%, #0000 34.5%, #0000 78%, #ffffff14 86%, #0000),
+    linear-gradient(#0000 60%, #0007);
+}
+.arch-shelf.has-on .arch-disc:not(.on) { filter: brightness(.72); flex-shrink: 1; }
+.arch-shelf.has-on .arch-disc:not(.on):hover { filter: brightness(1); }
+.arch-card {
+  position: absolute; z-index: 4;
+  left: calc(var(--u) * 229);
+  width: calc(var(--u) * 417); min-height: calc(var(--u) * 110);
+  display: flex; align-items: center; gap: calc(var(--u) * 22);
+  padding: calc(var(--u) * 14) calc(var(--u) * 22); box-sizing: border-box;
+  background: #1a1311f2; color: #f1e6da;
+  border: 1px solid #fff1; border-radius: calc(var(--u) * 18);
+  box-shadow: 0 8px 20px #000a;
+  transition: top .35s ease;
+  text-decoration: none;
+}
+.arch-thumb { width: calc(var(--u) * 62); height: calc(var(--u) * 76); border-radius: 4px; flex: none; overflow: hidden; }
+.arch-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.arch-card-text { min-width: 0; }
+.arch-card b { display: block; font: 600 calc(var(--u) * 29) "Cormorant Garamond", serif; overflow-wrap: anywhere; }
+.arch-card small { font: calc(var(--u) * 18) system-ui, sans-serif; opacity: .65; }
+.arch-card i { margin-inline-start: auto; font: normal calc(var(--u) * 34) system-ui; }
+@media (prefers-reduced-motion: reduce) { .arch-disc.on { animation: none; } }

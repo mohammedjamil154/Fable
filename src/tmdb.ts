@@ -1,16 +1,28 @@
 import { useEffect, useState } from "react";
 import { getLanguage } from "./store";
 export type Kind = "movie" | "tv";
-export interface Title { id: number; title?: string; name?: string; poster_path: string | null; backdrop_path?: string | null; vote_average: number; vote_count: number; release_date?: string; first_air_date?: string; overview: string }
+export interface Title { id: number; title?: string; name?: string; original_title?: string; original_name?: string; poster_path: string | null; backdrop_path?: string | null; original_language?: string; vote_average: number; vote_count: number; release_date?: string; first_air_date?: string; overview: string }
 export interface Page { results: Title[]; total_pages: number; total_results: number }
 export interface Detail extends Title {
-  genres: { id: number; name: string }[]; runtime?: number; number_of_seasons?: number; number_of_episodes?: number;
+  genres: { id: number; name: string }[]; runtime?: number; episode_run_time?: number[]; number_of_seasons?: number; number_of_episodes?: number;
   created_by?: { id?: number; name: string }[];
+  production_companies?: { id: number; name: string; logo_path?: string | null }[];
+  networks?: { id: number; name: string; logo_path?: string | null }[];
   credits: { cast: { id: number; name: string; character: string }[]; crew: { id: number; name: string; job: string }[] };
   videos: { results: { key: string; site: string; type: string }[] };
   similar: Page;
 }
 export const img = (p: string, w = 342) => `https://image.tmdb.org/t/p/w${w}${p}`;
+
+// The name shown for a title. In the Arabic UI the localized (Arabic) name
+// is hard to recognize, so titles are shown by their original name instead
+// (English for most films and shows). Posters and overviews still come from
+// the Arabic-localized request, so they are unchanged. In the English UI
+// the localized name is used as before.
+export const titleName = (t: Title): string =>
+  getLanguage() === "ar"
+    ? (t.original_title ?? t.original_name ?? t.title ?? t.name ?? "")
+    : (t.title ?? t.name ?? "");
 
 const cache = new Map<string, Promise<unknown>>();
 const browserTtl = 5 * 60 * 1000;

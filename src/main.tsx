@@ -4,6 +4,7 @@ import App from "./App";
 import { t } from "./i18n";
 import "./index.css";
 import "./rtl.css";
+import "./archive.css";
 
 class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };

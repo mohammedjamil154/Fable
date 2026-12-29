@@ -1,18 +1,28 @@
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { Header, TabBar, pages, type Page } from "./Nav";
 import { useData } from "./store";
 import { t } from "./i18n";
 import { useMetaBackfill } from "./meta";
 import Home from "./Home";
 import Activities from "./Activities";
-import Profile from "./Profile";
+import Profile, { SettingsPage } from "./Profile";
 import Library from "./Library";
 import TitlePage from "./TitlePage";
+import Archive from "./Archive";
+import AuthGate from "./AuthGate";
+import { getSessionKey, restoreSession, subscribeSession } from "./auth";
 
-const read = (): Page => pages.find(p => "#" + p === location.hash.split(/[/?]/)[0]) ?? "home";
+const read = (): Page => location.hash.split(/[/?]/)[0] === "#archive" ? "archive" : pages.find(p => "#" + p === location.hash.split(/[/?]/)[0]) ?? "home";
 
 export default function App() {
-  const { language } = useData();
+  const sessionKey = useSyncExternalStore(subscribeSession, getSessionKey, () => "none");
+  useEffect(() => { void restoreSession(); }, []);
+  if (sessionKey === "none") return <AuthGate />;
+  return <Shell key={sessionKey} />;
+}
+
+function Shell() {
+  const { language, theme, customTheme } = useData();
   useMetaBackfill();
   const [page, setPage] = useState(read);
   const [hash, setHash] = useState(location.hash);
@@ -22,20 +32,41 @@ export default function App() {
     return () => removeEventListener("hashchange", on);
   }, []);
   useLayoutEffect(() => {
-    document.documentElement.lang = language === "ar" ? "ar" : "en";
-    document.documentElement.dir = language === "ar" ? "rtl" : "ltr";
-  }, [language]);
+    const root = document.documentElement;
+    root.lang = language === "ar" ? "ar" : "en";
+    root.dir = language === "ar" ? "rtl" : "ltr";
+    const active = theme === "classic" || theme === "custom" ? theme : "thmanyah";
+    root.dataset.theme = active;
+    if (active === "custom" && customTheme) {
+      const hex = (v: string, fallback: string) => /^#[0-9a-fA-F]{6}$/.test(v) ? v : fallback;
+      const bg = hex(customTheme.bg, "#161513"), panel = hex(customTheme.panel, "#201e1c"), text = hex(customTheme.text, "#f6f4ee"), accent = hex(customTheme.accent, "#fa541c");
+      const mix = (color: string, pct: number) => `color-mix(in srgb, ${color} ${pct}%, transparent)`;
+      root.style.setProperty("--bg", bg);
+      root.style.setProperty("--panel", panel);
+      root.style.setProperty("--ink", text);
+      root.style.setProperty("--text", text);
+      root.style.setProperty("--muted", mix(text, 72));
+      root.style.setProperty("--soft", mix(text, 72));
+      root.style.setProperty("--accent", accent);
+      root.style.setProperty("--accent-soft", accent);
+      root.style.setProperty("--gold", accent);
+      root.style.setProperty("--line", mix(accent, 25));
+      root.style.setProperty("--rule", mix(text, 15));
+    } else {
+      ["--bg", "--panel", "--ink", "--text", "--muted", "--soft", "--accent", "--accent-soft", "--gold", "--line", "--rule"].forEach(k => root.style.removeProperty(k));
+    }
+  }, [language, theme, customTheme]);
   const title = hash.match(/^#title\/(movie|tv)\/(\d+)$/);
-  return (<>
-    <Header page={title ? "library" : page} />
-    <main>{title ? <TitlePage key={hash} kind={title[1] as "movie" | "tv"} id={title[2]} /> : page === "library" ? <Library key={hash} /> : hash.startsWith("#activities") ? <Activities tool={hash.split("/")[1]} /> : page === "profile" ? <Profile /> : page === "home" ? <Home /> : (
+  const view = title ? "title" : hash.startsWith("#settings") ? "settings" : page === "profile" ? (hash.startsWith("#profile/runs") ? "runs" : hash.startsWith("#profile/run/") ? "run" : "profile") : "";
+  return (<div className={view ? `cine cine-${view}` : "cine"}>
+    <Header page={title ? "library" : page === "archive" ? "profile" : page} />
+    <main>{title ? <TitlePage key={hash} kind={title[1] as "movie" | "tv"} id={title[2]} /> : hash.startsWith("#settings") ? <SettingsPage section={hash.split("/")[1]} /> : page === "library" ? <Library key={hash} /> : hash.startsWith("#activities") ? <Activities tool={hash.split("/")[1]} /> : page === "archive" ? <Archive /> : page === "profile" ? <Profile key={hash} route={hash.slice("#profile".length)} /> : page === "home" ? <Home /> : (
       <section className="soon">
         <h1>{t(page[0].toUpperCase() + page.slice(1))}</h1>
         <p>{t("This page isn’t built yet. It comes in a later stage.")}</p>
         <a className="pill" href="#home">{t("Back to Home")}</a>
       </section>)}
     </main>
-    <footer>{t("This product uses the TMDB API but is not endorsed or certified by TMDB.")}</footer>
-    <TabBar page={title ? "library" : page} />
-  </>);
+    <TabBar page={title ? "library" : page === "archive" ? "profile" : page} />
+  </div>);
 }

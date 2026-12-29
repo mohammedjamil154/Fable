@@ -1,18 +1,26 @@
 import { useSyncExternalStore } from "react";
 import type { Kind } from "./tmdb";
 
-// Everything the user saves lives in this browser (localStorage). No accounts, no server.
-export interface Meta { year: string; genres: string[]; countries: string[]; makers: string[]; actors: string[]; en?: boolean }
+// User data lives in this browser (localStorage) and, when signed in, syncs to the server via src/auth.ts.
+export interface Meta { year: string; genres: string[]; countries: string[]; makers: string[]; actors: string[]; en?: boolean; studios?: string[]; studioLogo?: string | null; runtime?: number; overview?: string }
 export interface Pin { kind: Kind; tmdb_id: number; title: string; poster_path: string | null }
 export interface Saved extends Pin { watchlist: boolean; favourite: boolean; watched_at: string | null; rating: number | null; meta?: Meta | null }
-export interface Run { id: string; name: string; items: Pin[] }
-export interface Profile { name: string; bio: string; avatar: { type: "emoji" | "poster" | "photo"; value: string }; banner: string | null; top: Pin[] }
-export interface Data { titles: Record<string, Saved>; episodes: Record<string, string[]>; runs: Run[]; profile: Profile; language: "en" | "ar" }
+export interface Run { id: string; name: string; items: Pin[]; about?: string; cover?: string; preset?: string; completed_at?: string | null }
+export interface Profile { name: string; bio: string; avatar: { type: "emoji" | "poster" | "photo"; value: string }; banner: string | null; top: Pin[]; goal: number }
+export type Theme = "thmanyah" | "classic" | "custom";
+export interface CustomTheme { bg: string; panel: string; text: string; accent: string }
+export interface Data { titles: Record<string, Saved>; episodes: Record<string, string[]>; runs: Run[]; profile: Profile; language: "en" | "ar"; theme?: Theme; customTheme?: CustomTheme; showBannerArt?: boolean; deletedRuns?: string[] }
 
 const KEY = "fable:data", ACTIVITY = "fable";
-const empty = (): Data => ({ titles: {}, episodes: {}, runs: [], language: "en", profile: { name: "", bio: "", avatar: { type: "emoji", value: "🌙" }, banner: null, top: [] } });
+export const defaultCustomTheme: CustomTheme = { bg: "#161513", panel: "#201e1c", text: "#f6f4ee", accent: "#fa541c" };
+const isHex = (v: unknown): v is string => typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v);
+export function normalizeCustomTheme(v: unknown): CustomTheme {
+  const c = (v ?? {}) as Partial<CustomTheme>;
+  return { bg: isHex(c.bg) ? c.bg : defaultCustomTheme.bg, panel: isHex(c.panel) ? c.panel : defaultCustomTheme.panel, text: isHex(c.text) ? c.text : defaultCustomTheme.text, accent: isHex(c.accent) ? c.accent : defaultCustomTheme.accent };
+}
+const empty = (): Data => ({ titles: {}, episodes: {}, runs: [], deletedRuns: [], language: "en", theme: "thmanyah", customTheme: { ...defaultCustomTheme }, showBannerArt: true, profile: { name: "", bio: "", avatar: { type: "emoji", value: "🌙" }, banner: null, top: [], goal: 20 } });
 const parse = (raw: string | null): Data => {
-  try { const d = JSON.parse(raw ?? "null"); return d && typeof d === "object" ? { ...empty(), ...d, language: d.language === "ar" ? "ar" : "en", profile: { ...empty().profile, ...d.profile } } : empty(); } catch { return empty(); }
+  try { const d = JSON.parse(raw ?? "null"); return d && typeof d === "object" ? { ...empty(), ...d, deletedRuns: Array.isArray(d.deletedRuns) ? d.deletedRuns.filter((x: unknown) => typeof x === "string") : [], language: d.language === "ar" ? "ar" : "en", theme: d.theme === "classic" || d.theme === "custom" ? d.theme : "thmanyah", customTheme: normalizeCustomTheme(d.customTheme), showBannerArt: d.showBannerArt !== false, profile: { ...empty().profile, ...d.profile } } : empty(); } catch { return empty(); }
 };
 const read = () => { try { return parse(localStorage.getItem(KEY)); } catch { return empty(); } };
 
@@ -21,15 +29,27 @@ const subs = new Set<() => void>();
 const notify = () => subs.forEach(f => f());
 export const storageWorks = (() => { try { localStorage.setItem("fable:t", "1"); localStorage.removeItem("fable:t"); return true; } catch { return false; } })();
 
+let syncListener: (() => void) | null = null;
+// The auth layer registers here so signed-in data also syncs to the server.
+export function registerSync(fn: (() => void) | null) { syncListener = fn; }
+
 export function update(fn: (d: Data) => Data) {
   state = fn(state);
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* storage full or blocked */ }
   notify();
+  syncListener?.();
 }
 addEventListener("storage", e => { if (e.key === KEY) { state = read(); notify(); } });
 export const useData = () => useSyncExternalStore(cb => { subs.add(cb); return () => { subs.delete(cb); }; }, () => state);
+export const getRuns = (): Run[] => state.runs;
 export const getLanguage = () => state.language;
 export const setLanguage = (language: Data["language"]) => update(d => ({ ...d, language }));
+export const getTheme = (): Theme => state.theme ?? "thmanyah";
+export const setTheme = (theme: Theme) => update(d => ({ ...d, theme }));
+export const getCustomTheme = (): CustomTheme => normalizeCustomTheme(state.customTheme);
+export const setCustomTheme = (customTheme: CustomTheme) => update(d => ({ ...d, theme: "custom", customTheme: normalizeCustomTheme(customTheme) }));
+export const getShowBannerArt = (): boolean => state.showBannerArt !== false;
+export const setShowBannerArt = (showBannerArt: boolean) => update(d => ({ ...d, showBannerArt }));
 
 export const keyOf = (kind: Kind, id: number) => `${kind}:${id}`;
 const uid = () => globalThis.crypto?.randomUUID?.() ?? String(Date.now()) + Math.random().toString(16).slice(2);
@@ -39,7 +59,10 @@ export function saveTitle(base: Base, change: Partial<Saved>) {
   update(d => {
     const k = keyOf(base.kind, base.tmdb_id);
     const cur: Saved = d.titles[k] ?? { kind: base.kind, tmdb_id: base.tmdb_id, title: base.title, poster_path: base.poster_path, watchlist: false, favourite: false, watched_at: null, rating: null };
-    return { ...d, titles: { ...d.titles, [k]: { ...cur, meta: cur.meta?.en ? cur.meta : base.meta ?? cur.meta ?? null, ...change } } };
+    const meta = cur.meta?.en
+      ? { ...cur.meta, studios: cur.meta.studios?.length ? cur.meta.studios : base.meta?.studios, studioLogo: cur.meta.studioLogo ?? base.meta?.studioLogo ?? null, runtime: cur.meta.runtime ?? base.meta?.runtime, overview: cur.meta.overview ?? base.meta?.overview }
+      : base.meta ?? cur.meta ?? null;
+    return { ...d, titles: { ...d.titles, [k]: { ...cur, meta, ...change } } };
   });
 }
 
@@ -58,7 +81,19 @@ export function addRun(name: string): string {
   return id;
 }
 export const renameRun = (id: string, name: string) => update(d => ({ ...d, runs: d.runs.map(r => r.id === id ? { ...r, name: name.slice(0, 80) } : r) }));
-export const deleteRun = (id: string) => update(d => ({ ...d, runs: d.runs.filter(r => r.id !== id) }));
+export const updateRun = (id: string, change: Partial<Pick<Run, "about" | "cover">>) => update(d => ({ ...d, runs: d.runs.map(r => r.id === id ? { ...r, ...change } : r) }));
+export const deleteRun = (id: string) => update(d => ({ ...d, runs: d.runs.filter(r => r.id !== id), deletedRuns: [...new Set([...(d.deletedRuns ?? []), id])] }));
+// Create a run already filled (ready-made lists), optionally remembering which preset made it.
+export function addRunWithItems(name: string, items: Pin[], preset?: string, about?: string): string {
+  const id = uid();
+  update(d => ({ ...d, runs: [...d.runs, { id, name: name.slice(0, 80), about, preset, items: items.map(p => ({ kind: p.kind, tmdb_id: p.tmdb_id, title: p.title, poster_path: p.poster_path })) }] }));
+  return id;
+}
+// Undo helpers: restore a run's exact item order, bring a deleted run back, patch one item (poster backfill).
+export const setRunItems = (id: string, items: Pin[]) => update(d => ({ ...d, runs: d.runs.map(r => r.id === id ? { ...r, items } : r) }));
+export const restoreRun = (run: Run, index: number) => update(d => { const runs = [...d.runs]; runs.splice(Math.min(Math.max(index, 0), runs.length), 0, run); return { ...d, runs, deletedRuns: (d.deletedRuns ?? []).filter(x => x !== run.id) }; });
+export const patchRunItem = (id: string, p: Pin, change: Partial<Pin>) => update(d => ({ ...d, runs: d.runs.map(r => r.id !== id ? r : { ...r, items: r.items.map(i => same(i, p) ? { ...i, ...change } : i) }) }));
+export const markRunComplete = (id: string, at: string | null) => update(d => ({ ...d, runs: d.runs.map(r => r.id === id ? { ...r, completed_at: at } : r) }));
 export const addToRun = (id: string, p: Pin) => update(d => ({ ...d, runs: d.runs.map(r => r.id !== id || r.items.some(i => same(i, p)) ? r : { ...r, items: [...r.items, { kind: p.kind, tmdb_id: p.tmdb_id, title: p.title, poster_path: p.poster_path }] }) }));
 export const removeFromRun = (id: string, p: Pin) => update(d => ({ ...d, runs: d.runs.map(r => r.id === id ? { ...r, items: r.items.filter(i => !same(i, p)) } : r) }));
 export function moveInRun(id: string, from: number, to: number) {
@@ -88,4 +123,17 @@ export function importAll(text: string): string | null {
     return null;
   } catch { return "Couldn’t read that file."; }
 }
-export function wipe() { try { localStorage.removeItem(KEY); localStorage.removeItem(ACTIVITY); } catch { /* ignore */ } state = empty(); notify(); }
+export function wipe() { try { localStorage.removeItem(KEY); localStorage.removeItem(ACTIVITY); } catch { /* ignore */ } state = empty(); notify(); syncListener?.(); }
+export const getData = (): Data => state;
+// Replace everything (used when signing in and pulling the server copy down).
+export function replaceData(d: Data) {
+  state = parse(JSON.stringify(d));
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* ignore */ }
+  notify();
+  syncListener?.();
+}
+export function getActivity(): unknown { try { return JSON.parse(localStorage.getItem(ACTIVITY) ?? "null"); } catch { return null; } }
+export function setActivity(v: unknown) {
+  try { if (v == null) localStorage.removeItem(ACTIVITY); else localStorage.setItem(ACTIVITY, JSON.stringify(v)); } catch { /* ignore */ }
+  dispatchEvent(new Event("fable-activity-changed"));
+}
