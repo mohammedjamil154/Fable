@@ -306,6 +306,9 @@ main,header{position:relative;z-index:0}header{z-index:2}
 @media(max-width:699px){.cine .hactions{gap:10px}}
 .cine .tabs a{position:relative}
 .cine .tabs a[aria-current]::after{content:"";position:absolute;bottom:2px;width:64%;height:3px;border-radius:3px;background:var(--accent)}
+/* Give profile and settings pages a tablet/desktop canvas while keeping their
+   existing narrow, mobile-first layout below the 700px breakpoint. */
+@media(min-width:700px){:is(.cine-profile,.cine-settings) main{max-width:960px}:is(.cine-profile,.cine-settings) header{max-width:1200px}}
 .eyebrow{font:600 13px var(--sans);letter-spacing:3px;text-transform:uppercase;color:var(--accent);margin-bottom:10px}
 html[lang="ar"] .eyebrow,html[lang="ar"] .tonight-kicker{letter-spacing:0;font-family:var(--sans)}
 .head{align-items:center}.head .eyebrow{margin-bottom:8px}
@@ -907,3 +910,24 @@ button[aria-pressed=true]{animation:button-select .34s cubic-bezier(.2,1.5,.5,1)
 @media(max-width:380px){.auth-card{padding:26px 18px 28px}.auth-card h1{font-size:31px}.auth-logo{font-size:17px}}
 @media(prefers-reduced-motion:reduce){.auth-lang .lang-option{transition:none}}
 html[lang="ar"] .auth-card h1{font-family:"Markazi Text","Noto Sans Arabic","Thmanyah Serif Display",sans-serif}
+
+/* FABLE centered moon loading state (restored from the previously approved design). */
+.moon-loader{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:56px 20px;text-align:center}
+.moon-loader:not(.small){min-height:min(64dvh,580px)}
+.moon-loader.small{padding:28px 16px;gap:10px}
+.moon-loader.small .moon-loader-svg{width:44px;height:44px}
+.moon-loader.small .moon-loader-text{font-size:13px}
+.moon-loader-art{position:relative;display:grid;place-items:center;width:96px;height:96px}
+.moon-loader.small .moon-loader-art{width:60px;height:60px}
+.moon-loader-svg{overflow:visible}
+.moon-loader-halo{animation:moon-halo 2.8s ease-in-out infinite;transform-origin:32px 32px}
+.moon-loader-shadow{animation:moon-shadow 2.8s ease-in-out infinite}
+.moon-loader-star{position:absolute;width:5px;height:5px;border-radius:50%;background:var(--gold);opacity:.7;animation:moon-star 2.4s ease-in-out infinite}
+.moon-loader-star.s1{top:6px;inset-inline-start:10px}
+.moon-loader-star.s2{top:16px;inset-inline-end:4px;width:4px;height:4px;animation-delay:.7s}
+.moon-loader-star.s3{bottom:8px;inset-inline-end:16px;width:3.5px;height:3.5px;animation-delay:1.3s}
+.moon-loader-text{color:var(--soft);font:600 15px var(--head);letter-spacing:.4px}
+@keyframes moon-shadow{0%{transform:translateX(-52px)}50%{transform:translateX(0)}100%{transform:translateX(52px)}}
+@keyframes moon-halo{0%,100%{opacity:.55;transform:scale(.94)}50%{opacity:1;transform:scale(1.06)}}
+@keyframes moon-star{0%,100%{opacity:.15;transform:scale(.7)}50%{opacity:.9;transform:scale(1.15)}}
+@media(prefers-reduced-motion:reduce){.moon-loader-shadow,.moon-loader-halo,.moon-loader-star{animation:none}.moon-loader-shadow{transform:translateX(52px)}}

@@ -45,9 +45,15 @@ export default function WatchPage({ kind, id }: { kind: Kind; id: string }) {
   const { data: seasonData, error: seasonError } = useTmdb<SeasonDetail>(kind === "tv" ? `tv/${id}/season/${season}` : null);
   const seasonOptions = (data?.seasons ?? []).filter(s => s.season_number >= 0 && s.episode_count > 0);
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  const vidriftResumeTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const lastPersistedTime = useRef(previous?.position_seconds ?? 0);
   const [resumeAt, setResumeAt] = useState(() => kind === "movie" ? (previous?.completed_at ? 0 : Math.max(previous?.position_seconds ?? 0, readSavedTime(resumeKey))) : 0);
   const vidriftResumeKey = vidriftKey({ tmdbId: id, season: kind === "tv" ? season : undefined, episode: kind === "tv" ? episode : undefined });
+
+  useEffect(() => () => {
+    vidriftResumeTimers.current.forEach(clearTimeout);
+    vidriftResumeTimers.current = [];
+  }, [kind, id, source, season, episode]);
 
   useEffect(() => {
     if (kind !== "tv" || !seasonOptions.length || seasonOptions.some(s => s.season_number === season)) return;
@@ -250,8 +256,20 @@ export default function WatchPage({ kind, id }: { kind: Kind; id: string }) {
           title={`${name} player - ${source}`}
           onLoad={event => {
             if (source !== "Vidrift") return;
+            const frame = event.currentTarget;
             const currentTime = readSavedTime(vidriftResumeKey);
-            if (currentTime > 0) event.currentTarget.contentWindow?.postMessage({ type: "vidrift:resume", currentTime }, VIDRIFT_ORIGIN);
+            if (currentTime <= 0) return;
+            vidriftResumeTimers.current.forEach(clearTimeout);
+            vidriftResumeTimers.current = [];
+            const resume = () => {
+              if (iframeRef.current === frame) frame.contentWindow?.postMessage({ type: "vidrift:resume", currentTime }, VIDRIFT_ORIGIN);
+            };
+            // Vidrift's iframe `load` can precede player initialization; resend
+            // briefly so its message listener receives the resume request.
+            resume();
+            [450, 1200, 2400].forEach(delay => {
+              vidriftResumeTimers.current.push(setTimeout(resume, delay));
+            });
           }}
           allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
           allowFullScreen

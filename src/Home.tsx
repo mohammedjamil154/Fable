@@ -7,13 +7,14 @@ import { HeroArt, Icon, type IconName } from "./Art";
 import { ActivityCards } from "./Activities";
 import FanartImg from "./FanartImg";
 import { useFanart } from "./fanart";
+import MoonLoader from "./MoonLoader";
 const genres: [string, number][] = [["Action", 28], ["Comedy", 35], ["Drama", 18], ["Sci-fi", 878], ["Thriller", 53], ["Historical", 36], ["Fantasy", 14], ["Musical", 10402]];
 const Shelf = ({ title, kind, path, params, all }: { title: string; kind: Kind; path: string; params?: Record<string, string>; all: string }) => {
   const { data, error } = useTmdb<Page>(path, params);
   const row = useRef<HTMLDivElement>(null);
   const move = (step: number) => row.current?.scrollBy({ left: step * row.current.clientWidth * 0.8 * (document.documentElement.dir === "rtl" ? -1 : 1), behavior: "smooth" });
   return (<section><div className="head"><h2>{title}</h2><span className="tools"><a className="more" href={all}>{t("See all")}<Icon name="arrow" size={18} /></a><button className="arrow" aria-label={t("Previous")} onClick={() => move(-1)}>‹</button><button className="arrow" aria-label={t("Next")} onClick={() => move(1)}>›</button></span></div>
-    {error ? <p role="alert">{t(error)}</p> : !data ? <p role="status">{t("Loading…")}</p> :
+    {error ? <p role="alert">{t(error)}</p> : !data ? <MoonLoader small /> :
       <div className="shelf" ref={row}>{data.results.slice(0, 20).map(titleItem => {
         const name = titleName(titleItem) || t("Untitled");
         const year = (titleItem.release_date ?? titleItem.first_air_date ?? "").slice(0, 4);
@@ -60,7 +61,7 @@ function PickForTonight() {
   const name = titleName(title) || t("Untitled");
   const inWatchlist = Boolean(data.titles[keyOf(pick.kind, title.id)]?.watchlist);
   const year = (title.release_date ?? title.first_air_date ?? "").slice(0, 4);
-  const heroArt = fanart?.backdrop ?? (title.backdrop_path ? img(title.backdrop_path, 780) : null);
+  const heroArt = title.backdrop_path ? img(title.backdrop_path, 780) : fanart?.backdrop ?? null;
   const anotherPick = () => {
     const otherCandidates = candidates.filter(item => item.kind !== pick.kind || item.title.id !== title.id);
     const pool = otherCandidates.length ? otherCandidates : candidates;
@@ -93,13 +94,12 @@ function Hero() {
 function Unfinished({ id, done }: { id: string; done: number }) {
   const d = useData();
   const show = useTmdb<Detail>(`tv/${id}`).data;
-  const fanart = useFanart("tv", Number(id));
   const total = show?.number_of_episodes ?? 0;
   if (!show || done >= total || d.titles[`tv:${id}`]?.watched_at) return null;
-  const art = fanart?.poster ?? (show.backdrop_path ? img(show.backdrop_path) : show.poster_path ? img(show.poster_path) : null);
+  const art = show.poster_path ? img(show.poster_path) : show.backdrop_path ? img(show.backdrop_path) : null;
   const count = t("{count} of {total} episodes watched", { count: done, total });
   return (<a href={`#title/tv/${id}`}>
-    <span className="continue-art">{art && <img src={art} alt="" loading="lazy" />}</span>
+    <span className="continue-art">{art && <FanartImg kind="tv" id={Number(id)} src={art} className="continue-image" />}</span>
     <strong><bdi>{titleName(show)}</bdi></strong>
     <progress value={done} max={total} aria-label={count} />
     <small>{count}</small>

@@ -8,6 +8,7 @@ import { Icon } from "./Art";
 import { RunPicker } from "./Runs";
 import { useFanart } from "./fanart";
 import { saveTitle, setTitleArt, useData } from "./store";
+import MoonLoader from "./MoonLoader";
 
 // Opens the Library filtered to one person's films.
 const who = (p: { id?: number; name: string }, role: "with_cast" | "with_crew") => `#library?person=${p.id}&who=${encodeURIComponent(p.name)}&role=${role}`;
@@ -27,7 +28,7 @@ export default function TitlePage({ kind, id }: { kind: Kind; id: string }) {
     return () => { document.removeEventListener("mousedown", onDown); document.removeEventListener("keydown", onKey); };
   }, [menuOpen]);
   if (error) return <p role="alert">{translate(error)}</p>;
-  if (!t) return <p role="status">{translate("Loading…")}</p>;
+  if (!t) return <MoonLoader />;
   const makers = kind === "movie" ? t.credits.crew.filter(c => c.job === "Director") : t.created_by ?? [];
   const studioRows = kind === "movie" ? (t.production_companies ?? []) : (t.networks ?? t.production_companies ?? []);
   const leadStudio = studioRows.find(c => c.logo_path) ?? studioRows[0];
@@ -35,22 +36,23 @@ export default function TitlePage({ kind, id }: { kind: Kind; id: string }) {
   const facts = [(t.release_date ?? t.first_air_date)?.slice(0, 4), t.runtime ? translate("{count} min", { count: t.runtime }) : "",
     t.number_of_seasons ? translate("{seasons} seasons, {episodes} episodes", { seasons: t.number_of_seasons, episodes: t.number_of_episodes ?? 0 }) : "",
     t.vote_count ? translate("☆ {rating} on TMDB", { rating: t.vote_average.toFixed(1) }) : ""].filter(Boolean);
-  // Artwork choices: Fanart variants first (best first), TMDB last. The
-  // user's own pick (saved on the title from the three-dots menu) wins and
-  // is honoured here, in the Archive and on cards.
+  // TMDB is the quick default; the user's explicit artwork choice wins, and
+  // Fanart remains available as a fallback or manually selected alternative.
   const saved = d.titles[`${kind}:${t.id}`];
   const uniq = (arr: (string | null | undefined)[]) => [...new Set(arr.filter((u): u is string => !!u))];
-  const posterOptions = uniq([...(fanart?.posters ?? []), fanart?.poster, saved?.artPoster, t.poster_path ? img(t.poster_path, 500) : null]);
-  const backdropOptions = uniq([...(fanart?.backdrops ?? []), fanart?.backdrop, saved?.artBackdrop, t.backdrop_path ? img(t.backdrop_path, 1280) : null]);
-  const currentPoster = saved?.artPoster ?? fanart?.poster ?? (t.poster_path ? img(t.poster_path, 500) : null);
-  const currentBackdrop = saved?.artBackdrop ?? fanart?.backdrop ?? (t.backdrop_path ? img(t.backdrop_path, 1280) : null);
+  const tmdbPoster = t.poster_path ? img(t.poster_path, 500) : null;
+  const tmdbBackdrop = t.backdrop_path ? img(t.backdrop_path, 1280) : null;
+  const posterOptions = uniq([saved?.artPoster, tmdbPoster, ...(fanart?.posters ?? []), fanart?.poster]);
+  const backdropOptions = uniq([saved?.artBackdrop, tmdbBackdrop, ...(fanart?.backdrops ?? []), fanart?.backdrop]);
+  const currentPoster = saved?.artPoster ?? tmdbPoster ?? fanart?.poster ?? null;
+  const currentBackdrop = saved?.artBackdrop ?? tmdbBackdrop ?? fanart?.backdrop ?? null;
   const hasCustomArt = !!(saved?.artPoster || saved?.artBackdrop);
   const pickPoster = (url: string) => { saveTitle({ kind, tmdb_id: t.id, title: name, poster_path: t.poster_path }, { artPoster: url }); setMenuOpen(false); };
   const pickBackdrop = (url: string) => { saveTitle({ kind, tmdb_id: t.id, title: name, poster_path: t.poster_path }, { artBackdrop: url }); setMenuOpen(false); };
   const resetArt = () => { setTitleArt(kind, t.id, { artPoster: null, artBackdrop: null }); setMenuOpen(false); };
   return (<>
     <div className="title-top">
-      {currentBackdrop && <img src={currentBackdrop} alt="" />}
+      {currentBackdrop && <img src={currentBackdrop} alt="" onError={e => { const el = e.currentTarget; if (saved?.artBackdrop && el.src === saved.artBackdrop && tmdbBackdrop) el.src = tmdbBackdrop; else if (fanart?.backdrop && el.src !== fanart.backdrop) el.src = fanart.backdrop; else el.style.display = "none"; }} />}
       <button type="button" className="title-back" aria-label={translate("Back")} onClick={() => history.length > 1 ? history.back() : (location.hash = "#home")}><Icon name="back" /></button>
       <div className="title-menu-wrap" ref={menuRef}>
         <button type="button" className="title-menu-btn" aria-label={translate("Change artwork")} aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(o => !o)}>
@@ -94,7 +96,7 @@ export default function TitlePage({ kind, id }: { kind: Kind; id: string }) {
       </div>
     </div>
     <div className="detail detail-clean">
-      <div className="detail-poster-clean">{currentPoster ? <img src={currentPoster} alt={name} /> : <span className="muted">{translate("No poster available.")}</span>}</div>
+      <div className="detail-poster-clean">{currentPoster ? <img src={currentPoster} alt={name} onError={e => { const el = e.currentTarget; if (saved?.artPoster && el.src === saved.artPoster && tmdbPoster) el.src = tmdbPoster; else if (fanart?.poster && el.src !== fanart.poster) el.src = fanart.poster; else el.style.display = "none"; }} /> : <span className="muted">{translate("No poster available.")}</span>}</div>
       <div className="detail-copy">
         <h1 dir="auto">{name}</h1>
         <p className="title-facts">{facts.map(f => <span key={String(f)}>{f}</span>)}</p>

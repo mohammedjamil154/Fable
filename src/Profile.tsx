@@ -285,7 +285,7 @@ const notes: Record<string, string> = {
 
 function ThemePicker() {
   const { theme, customTheme, showBannerArt } = useData();
-  const current = theme === "classic" || theme === "custom" ? theme : "thmanyah";
+  const current = theme === "custom" ? "custom" : theme === "thmanyah" ? "thmanyah" : "classic";
   const colors = normalizeCustomTheme(customTheme);
   const pickColor = (key: keyof typeof colors, value: string) => setCustomTheme({ ...colors, [key]: value });
   return (<section className="theme-picker">

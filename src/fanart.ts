@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { tmdb, type Kind } from "./tmdb";
 
 // Fanart.tv artwork, fetched through the server-only /api/fanart proxy.
-// TMDB remains the metadata source; Fanart artwork takes visual priority
-// and TMDB imagery is the fallback whenever Fanart returns nothing.
+// TMDB remains primary for metadata and default artwork; Fanart supplies a
+// fallback when TMDB art is missing or a user-selected alternative.
 export interface FanartArt {
   poster: string | null;
   posters?: string[];

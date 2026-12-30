@@ -3,11 +3,8 @@ import { fetchFanart } from "./fanart";
 import type { Kind } from "./tmdb";
 import { keyOf, useData } from "./store";
 
-// An <img> that starts from the TMDB poster and swaps to the Fanart.tv
-// poster once it loads (only fetched when the card nears the viewport, so
-// long shelves don't fire a request per card up front). Falls back to the
-// TMDB image whenever Fanart has no poster. A poster picked on the
-// details page (saved on the title) always wins over the Fanart default.
+// TMDB is shown immediately. Fanart is fetched only when no TMDB image exists
+// or the TMDB image fails; an artwork choice made on the details page wins.
 export default function FanartImg({ kind, id, src, className, alt = "" }: {
   kind: Kind;
   id: number;
@@ -15,27 +12,41 @@ export default function FanartImg({ kind, id, src, className, alt = "" }: {
   className?: string;
   alt?: string;
 }) {
-  const [current, setCurrent] = useState<string | undefined>(src ?? undefined);
-  const imgRef = useRef<HTMLImageElement | null>(null);
-  const spanRef = useRef<HTMLSpanElement | null>(null);
   const d = useData();
   const savedPoster = d.titles[keyOf(kind, id)]?.artPoster ?? undefined;
-
-  useEffect(() => { setCurrent(savedPoster ?? src ?? undefined); }, [src, savedPoster]);
+  const [current, setCurrent] = useState<string | undefined>(savedPoster ?? src ?? undefined);
+  const imgRef = useRef<HTMLImageElement | null>(null);
+  const spanRef = useRef<HTMLSpanElement | null>(null);
+  const fallbackRequested = useRef(false);
 
   useEffect(() => {
-    const el = imgRef.current ?? spanRef.current;
+    setCurrent(savedPoster ?? src ?? undefined);
+    fallbackRequested.current = false;
+  }, [src, savedPoster]);
+
+  const requestFallback = () => {
+    if (fallbackRequested.current || !id || savedPoster) return;
+    fallbackRequested.current = true;
+    fetchFanart(kind, id).then(art => {
+      if (art?.poster) setCurrent(art.poster);
+    });
+  };
+
+  useEffect(() => {
+    if (src || savedPoster) return;
+    const el = spanRef.current;
     if (!el || !id) return;
-    let live = true;
-    const load = () => { fetchFanart(kind, id).then(a => { if (live && !savedPoster && a?.poster) setCurrent(a.poster); }); };
-    if (!("IntersectionObserver" in window)) { load(); return () => { live = false; }; }
+    if (!("IntersectionObserver" in window)) { requestFallback(); return; }
     const observer = new IntersectionObserver(entries => {
-      if (entries[0]?.isIntersecting) { load(); observer.disconnect(); }
-    }, { rootMargin: "900px" });
+      if (entries[0]?.isIntersecting) { requestFallback(); observer.disconnect(); }
+    }, { rootMargin: "500px" });
     observer.observe(el);
-    return () => { live = false; observer.disconnect(); };
-  }, [kind, id, savedPoster]);
+    return () => observer.disconnect();
+  }, [kind, id, savedPoster, src]);
 
   if (!current) return <span ref={spanRef} className={className} aria-hidden="true" style={{ display: "block", width: "100%", aspectRatio: "2 / 3" }} />;
-  return <img ref={imgRef} className={className} src={current} alt={alt} loading="lazy" onError={() => { if (current !== src) setCurrent(src ?? undefined); }} />;
+  return <img ref={imgRef} className={className} src={current} alt={alt} loading="lazy" onError={() => {
+    if (src && current !== src) { setCurrent(src); return; }
+    requestFallback();
+  }} />;
 }

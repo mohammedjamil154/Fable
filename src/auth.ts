@@ -1,5 +1,5 @@
 import { getActivity, getData, registerSync, replaceData, setActivity, type Data } from "./store";
-import { normalizeCustomTheme } from "./store";
+import { APPEARANCE_VERSION, normalizeCustomTheme } from "./store";
 
 // Accounts: sign in with email + password and the whole library (titles, runs,
 // profile, activities) syncs to the server, so it survives reinstalls and new
@@ -109,6 +109,10 @@ function mergeData(local: Data, remoteRaw: unknown): Data {
     });
   }
   const lp = local.profile, rp = remote.profile;
+  const theme: Data["theme"] = local.theme === "custom" || remote.theme === "custom" ? "custom"
+    : remote.appearanceVersion === APPEARANCE_VERSION || remote.themeSelected === true ? remote.theme ?? "classic"
+    : local.appearanceVersion === APPEARANCE_VERSION || local.themeSelected === true ? local.theme ?? "classic"
+    : "classic";
   return {
     titles,
     episodes,
@@ -116,7 +120,9 @@ function mergeData(local: Data, remoteRaw: unknown): Data {
     runs: [...runsById.values()],
     deletedRuns,
     language: local.language,
-    theme: local.theme === "custom" || remote.theme === "custom" ? "custom" : local.theme === "classic" || remote.theme === "classic" ? "classic" : "thmanyah",
+    theme,
+    themeSelected: theme !== "classic" || local.themeSelected === true || remote.themeSelected === true,
+    appearanceVersion: APPEARANCE_VERSION,
     customTheme: normalizeCustomTheme(local.theme === "custom" ? local.customTheme : remote.theme === "custom" ? remote.customTheme : local.customTheme ?? remote.customTheme),
     showBannerArt: local.showBannerArt !== false && remote.showBannerArt !== false,
     profile: {

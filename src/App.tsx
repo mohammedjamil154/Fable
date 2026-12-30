@@ -23,7 +23,7 @@ export default function App() {
     const root = document.documentElement;
     root.lang = language === "ar" ? "ar" : "en";
     root.dir = language === "ar" ? "rtl" : "ltr";
-    const active = theme === "classic" || theme === "custom" ? theme : "thmanyah";
+    const active = theme === "custom" || theme === "thmanyah" ? theme : "classic";
     root.dataset.theme = active;
     if (active === "custom" && customTheme) {
       const hex = (v: string, fallback: string) => /^#[0-9a-fA-F]{6}$/.test(v) ? v : fallback;
