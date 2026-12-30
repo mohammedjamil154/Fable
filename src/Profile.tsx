@@ -277,7 +277,7 @@ const settings: [string, string, IconName][] = [
 ];
 const notes: Record<string, string> = {
   account: "Sign in to keep your lists, ratings and runs saved on the server — even if you reinstall or switch devices. Guests keep their data on this device only.",
-  appearance: "Choose the look you like. Thmanyah uses its orange identity; Classic brings back the original gold design.",
+  appearance: "Classic gold is the default look in both languages. Switch to Thmanyah for its orange identity.",
   privacy: "If you are signed in, your lists, ratings and profile are saved on the server so they follow your account. As a guest they stay in this browser. Searches are sent to TMDB to fetch film information.",
   about: "FABLE — discover films and series, build watchlists and track what you have watched.",
   help: "To move to another device, download a backup from Account and restore it there.",

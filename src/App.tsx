@@ -16,22 +16,9 @@ import { getSessionKey, restoreSession, subscribeSession } from "./auth";
 const read = (): Page => location.hash.split(/[/?]/)[0] === "#archive" ? "archive" : pages.find(p => "#" + p === location.hash.split(/[/?]/)[0]) ?? "home";
 
 export default function App() {
+  const { language, theme, customTheme } = useData();
   const sessionKey = useSyncExternalStore(subscribeSession, getSessionKey, () => "none");
   useEffect(() => { void restoreSession(); }, []);
-  if (sessionKey === "none") return <AuthGate />;
-  return <Shell key={sessionKey} />;
-}
-
-function Shell() {
-  const { language, theme, customTheme } = useData();
-  useMetaBackfill();
-  const [page, setPage] = useState(read);
-  const [hash, setHash] = useState(location.hash);
-  useEffect(() => {
-    const on = () => { setPage(read()); setHash(location.hash); scrollTo(0, 0); };
-    addEventListener("hashchange", on);
-    return () => removeEventListener("hashchange", on);
-  }, []);
   useLayoutEffect(() => {
     const root = document.documentElement;
     root.lang = language === "ar" ? "ar" : "en";
@@ -40,7 +27,7 @@ function Shell() {
     root.dataset.theme = active;
     if (active === "custom" && customTheme) {
       const hex = (v: string, fallback: string) => /^#[0-9a-fA-F]{6}$/.test(v) ? v : fallback;
-      const bg = hex(customTheme.bg, "#161513"), panel = hex(customTheme.panel, "#201e1c"), text = hex(customTheme.text, "#f6f4ee"), accent = hex(customTheme.accent, "#fa541c");
+      const bg = hex(customTheme.bg, "#090604"), panel = hex(customTheme.panel, "#130e0a"), text = hex(customTheme.text, "#f1e2cf"), accent = hex(customTheme.accent, "#d6a564");
       const mix = (color: string, pct: number) => `color-mix(in srgb, ${color} ${pct}%, transparent)`;
       root.style.setProperty("--bg", bg);
       root.style.setProperty("--panel", panel);
@@ -57,6 +44,19 @@ function Shell() {
       ["--bg", "--panel", "--ink", "--text", "--muted", "--soft", "--accent", "--accent-soft", "--gold", "--line", "--rule"].forEach(k => root.style.removeProperty(k));
     }
   }, [language, theme, customTheme]);
+  if (sessionKey === "none") return <AuthGate />;
+  return <Shell key={sessionKey} />;
+}
+
+function Shell() {
+  useMetaBackfill();
+  const [page, setPage] = useState(read);
+  const [hash, setHash] = useState(location.hash);
+  useEffect(() => {
+    const on = () => { setPage(read()); setHash(location.hash); scrollTo(0, 0); };
+    addEventListener("hashchange", on);
+    return () => removeEventListener("hashchange", on);
+  }, []);
   const watch = hash.match(/^#watch\/(movie|tv)\/(\d+)$/);
   const title = hash.match(/^#title\/(movie|tv)\/(\d+)$/);
   const view = watch ? "watch" : title ? "title" : hash.startsWith("#settings") ? "settings" : page === "profile" ? (hash.startsWith("#profile/runs") ? "runs" : hash.startsWith("#profile/run/") ? "run" : "profile") : "";

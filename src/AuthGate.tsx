@@ -77,15 +77,22 @@ export default function AuthGate() {
   const [view, setView] = useState<"gate" | "login" | "register">("gate");
   return (
     <div className="auth-screen">
-      <div className="auth-lang">
-        <button type="button" className={"pill" + (language === "en" ? " gold" : "")} onClick={() => setLanguage("en")}>English</button>
-        <button type="button" className={"pill" + (language === "ar" ? " gold" : "")} onClick={() => setLanguage("ar")}>العربية</button>
+      <div className="auth-lang" role="group" aria-label={t("Language")}>
+        <button type="button" className="lang-option" aria-pressed={language === "en"} onClick={() => setLanguage("en")}>English</button>
+        <button type="button" className="lang-option" lang="ar" aria-pressed={language === "ar"} onClick={() => setLanguage("ar")}>العربية</button>
       </div>
-      <div className="auth-card">
-        <div className="auth-logo" aria-hidden="true">
-          <svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor"><path d="M15 2a10 10 0 1 0 7 15A8 8 0 0 1 15 2z" /></svg>
-          <span>FABLE</span>
-        </div>
+      <main className="auth-card">
+        <svg className="auth-orbits" viewBox="0 0 356 200" preserveAspectRatio="xMidYMin slice" aria-hidden="true" fill="none">
+          <circle cx="20" cy="30" r="86" stroke="var(--gold)" strokeOpacity=".28" />
+          <circle cx="40" cy="14" r="62" stroke="var(--ink)" strokeOpacity=".12" />
+          <circle cx="344" cy="4" r="58" fill="color-mix(in srgb,var(--gold) 8%,var(--panel))" />
+          <circle cx="344" cy="4" r="76" stroke="var(--gold)" strokeOpacity=".28" />
+        </svg>
+        <div className="auth-content">
+          <div className="auth-logo" aria-hidden="true">
+            <svg width="30" height="30" viewBox="0 0 30 30"><path d="M15 1A14 14 0 1 0 27 23A11 11 0 0 1 15 1Z" fill="currentColor" /></svg>
+            <span>FABLE</span>
+          </div>
         {view === "gate" && <>
           <h1>{t("Welcome to FABLE")}</h1>
           <p className="auth-note">{t("Sign in to keep your lists, ratings and runs saved — even if you reinstall or switch devices.")}</p>
@@ -108,7 +115,8 @@ export default function AuthGate() {
           <RegisterForm />
           <p className="auth-note">{t("Already have an account? Sign in")} <button type="button" className="auth-link" onClick={() => setView("login")}>{t("Sign in")}</button></p>
         </>}
-      </div>
+        </div>
+      </main>
     </div>
   );
 }

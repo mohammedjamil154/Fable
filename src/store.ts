@@ -10,16 +10,16 @@ export interface WatchProgress { kind: Kind; tmdb_id: number; title: string; pos
 export interface Profile { name: string; bio: string; avatar: { type: "emoji" | "poster" | "photo"; value: string }; banner: string | null; top: Pin[]; goal: number }
 export type Theme = "thmanyah" | "classic" | "custom";
 export interface CustomTheme { bg: string; panel: string; text: string; accent: string }
-export interface Data { titles: Record<string, Saved>; episodes: Record<string, string[]>; watchProgress: Record<string, WatchProgress>; runs: Run[]; profile: Profile; language: "en" | "ar"; theme?: Theme; customTheme?: CustomTheme; showBannerArt?: boolean; deletedRuns?: string[] }
+export interface Data { titles: Record<string, Saved>; episodes: Record<string, string[]>; watchProgress: Record<string, WatchProgress>; runs: Run[]; profile: Profile; language: "en" | "ar"; theme?: Theme; themeSelected?: boolean; customTheme?: CustomTheme; showBannerArt?: boolean; deletedRuns?: string[] }
 
 const KEY = "fable:data", ACTIVITY = "fable";
-export const defaultCustomTheme: CustomTheme = { bg: "#161513", panel: "#201e1c", text: "#f6f4ee", accent: "#fa541c" };
+export const defaultCustomTheme: CustomTheme = { bg: "#090604", panel: "#130e0a", text: "#f1e2cf", accent: "#d6a564" };
 const isHex = (v: unknown): v is string => typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v);
 export function normalizeCustomTheme(v: unknown): CustomTheme {
   const c = (v ?? {}) as Partial<CustomTheme>;
   return { bg: isHex(c.bg) ? c.bg : defaultCustomTheme.bg, panel: isHex(c.panel) ? c.panel : defaultCustomTheme.panel, text: isHex(c.text) ? c.text : defaultCustomTheme.text, accent: isHex(c.accent) ? c.accent : defaultCustomTheme.accent };
 }
-const empty = (): Data => ({ titles: {}, episodes: {}, watchProgress: {}, runs: [], deletedRuns: [], language: "en", theme: "thmanyah", customTheme: { ...defaultCustomTheme }, showBannerArt: true, profile: { name: "", bio: "", avatar: { type: "emoji", value: "🌙" }, banner: null, top: [], goal: 20 } });
+const empty = (): Data => ({ titles: {}, episodes: {}, watchProgress: {}, runs: [], deletedRuns: [], language: "en", theme: "classic", themeSelected: false, customTheme: { ...defaultCustomTheme }, showBannerArt: true, profile: { name: "", bio: "", avatar: { type: "emoji", value: "🌙" }, banner: null, top: [], goal: 20 } });
 function normalizeWatchProgress(value: unknown): Record<string, WatchProgress> {
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
   const result: Record<string, WatchProgress> = {};
@@ -33,7 +33,12 @@ function normalizeWatchProgress(value: unknown): Record<string, WatchProgress> {
   return result;
 }
 const parse = (raw: string | null): Data => {
-  try { const d = JSON.parse(raw ?? "null"); return d && typeof d === "object" ? { ...empty(), ...d, deletedRuns: Array.isArray(d.deletedRuns) ? d.deletedRuns.filter((x: unknown) => typeof x === "string") : [], watchProgress: normalizeWatchProgress(d.watchProgress), language: d.language === "ar" ? "ar" : "en", theme: d.theme === "classic" || d.theme === "custom" ? d.theme : "thmanyah", customTheme: normalizeCustomTheme(d.customTheme), showBannerArt: d.showBannerArt !== false, profile: { ...empty().profile, ...d.profile } } : empty(); } catch { return empty(); }
+  try {
+    const d = JSON.parse(raw ?? "null");
+    if (!d || typeof d !== "object") return empty();
+    const theme: Theme = d.theme === "custom" ? "custom" : d.theme === "classic" ? "classic" : d.theme === "thmanyah" && d.themeSelected === true ? "thmanyah" : "classic";
+    return { ...empty(), ...d, deletedRuns: Array.isArray(d.deletedRuns) ? d.deletedRuns.filter((x: unknown) => typeof x === "string") : [], watchProgress: normalizeWatchProgress(d.watchProgress), language: d.language === "ar" ? "ar" : "en", theme, themeSelected: d.themeSelected === true, customTheme: normalizeCustomTheme(d.customTheme), showBannerArt: d.showBannerArt !== false, profile: { ...empty().profile, ...d.profile } };
+  } catch { return empty(); }
 };
 const read = () => { try { return parse(localStorage.getItem(KEY)); } catch { return empty(); } };
 
@@ -57,10 +62,10 @@ export const useData = () => useSyncExternalStore(cb => { subs.add(cb); return (
 export const getRuns = (): Run[] => state.runs;
 export const getLanguage = () => state.language;
 export const setLanguage = (language: Data["language"]) => update(d => ({ ...d, language }));
-export const getTheme = (): Theme => state.theme ?? "thmanyah";
-export const setTheme = (theme: Theme) => update(d => ({ ...d, theme }));
+export const getTheme = (): Theme => state.theme ?? "classic";
+export const setTheme = (theme: Theme) => update(d => ({ ...d, theme, themeSelected: true }));
 export const getCustomTheme = (): CustomTheme => normalizeCustomTheme(state.customTheme);
-export const setCustomTheme = (customTheme: CustomTheme) => update(d => ({ ...d, theme: "custom", customTheme: normalizeCustomTheme(customTheme) }));
+export const setCustomTheme = (customTheme: CustomTheme) => update(d => ({ ...d, theme: "custom", themeSelected: true, customTheme: normalizeCustomTheme(customTheme) }));
 export const getShowBannerArt = (): boolean => state.showBannerArt !== false;
 export const setShowBannerArt = (showBannerArt: boolean) => update(d => ({ ...d, showBannerArt }));
 
