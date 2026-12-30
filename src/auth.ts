@@ -89,6 +89,11 @@ function mergeData(local: Data, remoteRaw: unknown): Data {
   }
   const episodes: Data["episodes"] = { ...local.episodes };
   for (const [k, list] of Object.entries(remote.episodes)) episodes[k] = [...new Set([...(episodes[k] ?? []), ...list])];
+  const watchProgress: Data["watchProgress"] = { ...(local.watchProgress ?? {}) };
+  for (const [k, progress] of Object.entries(remote.watchProgress ?? {})) {
+    const current = watchProgress[k];
+    if (!current || progress.updated_at >= current.updated_at) watchProgress[k] = progress;
+  }
   const deletedRuns = [...new Set([...(local.deletedRuns ?? []), ...(remote.deletedRuns ?? [])])];
   const runsById = new Map(local.runs.filter(r => !deletedRuns.includes(r.id)).map(r => [r.id, r]));
   for (const rem of remote.runs) {
@@ -107,6 +112,7 @@ function mergeData(local: Data, remoteRaw: unknown): Data {
   return {
     titles,
     episodes,
+    watchProgress,
     runs: [...runsById.values()],
     deletedRuns,
     language: local.language,

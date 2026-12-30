@@ -1,0 +1,222 @@
+import { useEffect, useRef, useState } from "react";
+import { img, useTmdb, titleName, type Detail, type Kind } from "./tmdb";
+import { Icon } from "./Art";
+import { t } from "./i18n";
+import { getData, getLanguage, keyOf, saveTitle, setWatchProgress, useData } from "./store";
+
+const VIDARIUM_ORIGIN = new URL("https://vidarium.st").origin;
+type Source = "Vidarium" | "Vidqueen" | "Vidmario";
+
+interface SeasonSummary { season_number: number; name: string; episode_count: number; poster_path: string | null }
+interface TvEpisode { id: number; episode_number: number; name: string; overview: string; air_date?: string | null; runtime?: number | null; still_path: string | null; vote_average?: number }
+interface SeasonDetail { id: number; name: string; season_number: number; episodes: TvEpisode[] }
+
+function readSavedTime(key: string): number {
+  try {
+    const saved = localStorage.getItem(key);
+    if (saved === null) return 0;
+    const seconds = Number(saved);
+    return Number.isFinite(seconds) && seconds >= 0 ? Math.floor(seconds) : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export default function WatchPage({ kind, id }: { kind: Kind; id: string }) {
+  const { data } = useTmdb<Detail & { seasons?: SeasonSummary[] }>(`${kind}/${id}`);
+  const store = useData();
+  const name = data ? titleName(data) : t("Watch");
+  const trackKey = keyOf(kind, Number(id));
+  const resumeKey = `at-${kind}-${id}`;
+  const previous = store.watchProgress[trackKey];
+  const options: Source[] = kind === "movie" ? ["Vidarium", "Vidqueen", "Vidmario"] : ["Vidqueen", "Vidmario"];
+  const savedSource = options.includes(previous?.source as Source) ? previous?.source as Source : null;
+  const [source, setSource] = useState<Source>(savedSource ?? (kind === "movie" ? "Vidarium" : "Vidqueen"));
+  const [season, setSeason] = useState(previous?.season ?? 1);
+  const [episode, setEpisode] = useState(previous?.episode ?? 1);
+  const { data: seasonData, error: seasonError } = useTmdb<SeasonDetail>(kind === "tv" ? `tv/${id}/season/${season}` : null);
+  const seasonOptions = (data?.seasons ?? []).filter(s => s.season_number >= 0 && s.episode_count > 0);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const lastPersistedTime = useRef(previous?.position_seconds ?? 0);
+  const [resumeAt, setResumeAt] = useState(() => kind === "movie" ? (previous?.completed_at ? 0 : Math.max(previous?.position_seconds ?? 0, readSavedTime(resumeKey))) : 0);
+
+  useEffect(() => {
+    if (kind !== "tv" || !seasonOptions.length || seasonOptions.some(s => s.season_number === season)) return;
+    const firstSeason = seasonOptions.find(s => s.season_number > 0) ?? seasonOptions[0];
+    setSeason(firstSeason.season_number);
+    setEpisode(1);
+  }, [kind, seasonOptions, season]);
+
+  // Register each visit and remember the provider/episode so Continue Watching can reopen it.
+  useEffect(() => {
+    if (!data) return;
+    const saved = getData().watchProgress[trackKey];
+    const completed = saved?.completed_at;
+    const tracksTime = kind === "movie" && source === "Vidarium";
+    const position = tracksTime ? (completed ? 0 : Math.max(saved?.position_seconds ?? 0, resumeAt, readSavedTime(resumeKey))) : 0;
+    const updatedAt = new Date().toISOString();
+    setWatchProgress({
+      kind,
+      tmdb_id: Number(id),
+      title: name,
+      poster_path: data.poster_path,
+      position_seconds: position,
+      source,
+      season,
+      episode,
+      updated_at: updatedAt,
+      completed_at: null,
+    });
+    lastPersistedTime.current = position;
+  }, [data?.id, episode, id, kind, name, resumeAt, season, source, trackKey]);
+
+  // Vidarium reports actual movie playback time; other cross-origin players do not expose it.
+  useEffect(() => {
+    if (kind !== "movie" || source !== "Vidarium") return;
+    const onMessage = (event: MessageEvent<unknown>) => {
+      if (event.origin !== VIDARIUM_ORIGIN || event.source !== iframeRef.current?.contentWindow) return;
+      if (!event.data || typeof event.data !== "object") return;
+      const message = event.data as { type?: unknown; event?: unknown; id?: unknown; kind?: unknown; time?: unknown };
+      if (message.type !== "vidarium" || message.event !== "time" || String(message.id) !== id || message.kind !== kind) return;
+      const seconds = Number(message.time);
+      if (!Number.isFinite(seconds) || seconds < 0) return;
+      const saved = getData().watchProgress[trackKey];
+      if (saved?.completed_at) return;
+      const position = Math.floor(seconds);
+      try { localStorage.setItem(resumeKey, String(position)); } catch { /* storage may be unavailable */ }
+      const updatedAt = new Date().toISOString();
+      const entry = {
+        kind,
+        tmdb_id: Number(id),
+        title: name,
+        poster_path: data?.poster_path ?? saved?.poster_path ?? null,
+        position_seconds: position,
+        source,
+        season,
+        episode,
+        updated_at: updatedAt,
+      } as const;
+      const reachedEnd = Boolean(data?.runtime && seconds >= data.runtime * 60 * 0.9);
+      if (reachedEnd) {
+        const completedAt = saved?.completed_at ?? updatedAt;
+        saveTitle({ kind: "movie", tmdb_id: Number(id), title: name, poster_path: data?.poster_path ?? null }, { watched_at: completedAt });
+        setWatchProgress({ ...entry, completed_at: completedAt });
+        try { localStorage.removeItem(resumeKey); } catch { /* storage may be unavailable */ }
+        lastPersistedTime.current = position;
+        return;
+      }
+      if (Math.abs(position - lastPersistedTime.current) >= 20) {
+        lastPersistedTime.current = position;
+        setWatchProgress({ ...entry, completed_at: null });
+      }
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [data, episode, id, kind, name, resumeKey, season, source, trackKey]);
+
+  const playerUrl = kind === "tv"
+    ? source === "Vidmario"
+      ? `https://player.vidmario.net/embed/tv/${encodeURIComponent(id)}/${season}/${episode}`
+      : `https://vidqueen.st/embed/tv/${encodeURIComponent(id)}/${season}/${episode}`
+    : source === "Vidarium"
+      ? `https://vidarium.st/embed/movie/${encodeURIComponent(id)}?t=${resumeAt}`
+      : source === "Vidmario"
+        ? `https://player.vidmario.net/embed/movie/${encodeURIComponent(id)}`
+        : `https://vidqueen.st/embed/movie/${encodeURIComponent(id)}`;
+
+  return (
+    <section className="watch-page" aria-label={`${t("Watch")} ${kind}`}>
+      <div className="watch-page-head">
+        <button
+          type="button"
+          className="watch-page-back"
+          aria-label={t("Back to title details")}
+          onClick={() => history.length > 1 ? history.back() : (location.hash = `#title/${kind}/${id}`)}
+        >
+          <Icon name="back" />
+        </button>
+        <div className="watch-page-heading">
+          <p className="eyebrow">{t("NOW PLAYING")}</p>
+          <h1 dir="auto">{name}</h1>
+        </div>
+        <a className="pill watch-page-details" href={`#title/${kind}/${id}`}>{t("Details")}</a>
+      </div>
+      <div className="watch-player-tools">
+        <div className="watch-sources" role="group" aria-label={t("Playback source")}>
+          {options.map(option => (
+            <button
+              key={option}
+              type="button"
+              aria-pressed={source === option}
+              onClick={() => {
+                setSource(option);
+                if (option === "Vidarium") {
+                  const saved = getData().watchProgress[trackKey];
+                  setResumeAt(saved?.completed_at ? 0 : Math.max(saved?.position_seconds ?? 0, readSavedTime(resumeKey)));
+                }
+              }}
+            >
+              {option}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="watch-embed">
+        <iframe
+          key={playerUrl}
+          ref={iframeRef}
+          src={playerUrl}
+          title={`${name} player - ${source}`}
+          allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
+          allowFullScreen
+          loading="eager"
+        />
+      </div>
+      {kind === "tv" && (
+        <section className="watch-episodes-section" aria-label={t("Episodes")}>
+          <div className="watch-episodes-heading">
+            <div>
+              <p className="section-kicker">{t("Season {season}", { season })}</p>
+              <h2>{t("Episodes")}</h2>
+            </div>
+            {seasonOptions.length > 0 && (
+              <select aria-label={t("Season")} value={season} onChange={e => { setSeason(Number(e.currentTarget.value)); setEpisode(1); }}>
+                {seasonOptions.map(s => <option key={s.season_number} value={s.season_number}>{s.name || t("Season {season}", { season: s.season_number })}</option>)}
+              </select>
+            )}
+          </div>
+          {seasonError ? <p role="alert" className="muted">{t("Episode list unavailable.")}</p>
+            : !seasonData ? <p role="status" className="muted">{t("Loading episodes…")}</p>
+              : seasonData.episodes?.length ? (
+                <div className="watch-episode-list">
+                  {seasonData.episodes.map(item => {
+                    const selected = item.episode_number === episode;
+                    const still = item.still_path ? img(item.still_path, 342) : data?.poster_path ? img(data.poster_path, 342) : null;
+                    const date = item.air_date ? new Date(`${item.air_date}T12:00:00Z`).toLocaleDateString(getLanguage() === "ar" ? "ar" : "en", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" }) : "";
+                    return (
+                      <button key={item.id} type="button" className={`watch-episode-item${selected ? " is-current" : ""}`} aria-pressed={selected}
+                        aria-label={t("Play episode {number}: {name}", { number: item.episode_number, name: item.name })} onClick={() => setEpisode(item.episode_number)}>
+                        <span className="watch-episode-thumb">
+                          {still ? <img src={still} alt="" loading="lazy" /> : <span className="watch-episode-fallback">{String(item.episode_number).padStart(2, "0")}</span>}
+                          {selected && <span className="watch-episode-now">{t("NOW PLAYING")}</span>}
+                        </span>
+                        <span className="watch-episode-copy">
+                          <span className="watch-episode-meta">
+                            <span>{t("Episode {number}", { number: item.episode_number })}</span>
+                            {date && <span>{date}</span>}
+                            {item.runtime ? <span>{t("{year} min", { year: item.runtime })}</span> : null}
+                            {item.vote_average ? <span>★ {item.vote_average.toFixed(1)}</span> : null}
+                          </span>
+                          <strong dir="auto">{item.name || t("Episode {number}", { number: item.episode_number })}</strong>
+                          {item.overview && <span className="watch-episode-overview" dir="auto">{item.overview}</span>}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : <p className="muted">{t("No episodes in this season.")}</p>}
+        </section>
+      )}
+    </section>
+  );
+}

@@ -6,10 +6,11 @@ export interface Meta { year: string; genres: string[]; countries: string[]; mak
 export interface Pin { kind: Kind; tmdb_id: number; title: string; poster_path: string | null }
 export interface Saved extends Pin { watchlist: boolean; favourite: boolean; watched_at: string | null; rating: number | null; meta?: Meta | null; artPoster?: string | null; artBackdrop?: string | null }
 export interface Run { id: string; name: string; items: Pin[]; about?: string; cover?: string; preset?: string; completed_at?: string | null }
+export interface WatchProgress { kind: Kind; tmdb_id: number; title: string; poster_path: string | null; position_seconds: number; source: string; season?: number; episode?: number; updated_at: string; completed_at?: string | null }
 export interface Profile { name: string; bio: string; avatar: { type: "emoji" | "poster" | "photo"; value: string }; banner: string | null; top: Pin[]; goal: number }
 export type Theme = "thmanyah" | "classic" | "custom";
 export interface CustomTheme { bg: string; panel: string; text: string; accent: string }
-export interface Data { titles: Record<string, Saved>; episodes: Record<string, string[]>; runs: Run[]; profile: Profile; language: "en" | "ar"; theme?: Theme; customTheme?: CustomTheme; showBannerArt?: boolean; deletedRuns?: string[] }
+export interface Data { titles: Record<string, Saved>; episodes: Record<string, string[]>; watchProgress: Record<string, WatchProgress>; runs: Run[]; profile: Profile; language: "en" | "ar"; theme?: Theme; customTheme?: CustomTheme; showBannerArt?: boolean; deletedRuns?: string[] }
 
 const KEY = "fable:data", ACTIVITY = "fable";
 export const defaultCustomTheme: CustomTheme = { bg: "#161513", panel: "#201e1c", text: "#f6f4ee", accent: "#fa541c" };
@@ -18,9 +19,21 @@ export function normalizeCustomTheme(v: unknown): CustomTheme {
   const c = (v ?? {}) as Partial<CustomTheme>;
   return { bg: isHex(c.bg) ? c.bg : defaultCustomTheme.bg, panel: isHex(c.panel) ? c.panel : defaultCustomTheme.panel, text: isHex(c.text) ? c.text : defaultCustomTheme.text, accent: isHex(c.accent) ? c.accent : defaultCustomTheme.accent };
 }
-const empty = (): Data => ({ titles: {}, episodes: {}, runs: [], deletedRuns: [], language: "en", theme: "thmanyah", customTheme: { ...defaultCustomTheme }, showBannerArt: true, profile: { name: "", bio: "", avatar: { type: "emoji", value: "🌙" }, banner: null, top: [], goal: 20 } });
+const empty = (): Data => ({ titles: {}, episodes: {}, watchProgress: {}, runs: [], deletedRuns: [], language: "en", theme: "thmanyah", customTheme: { ...defaultCustomTheme }, showBannerArt: true, profile: { name: "", bio: "", avatar: { type: "emoji", value: "🌙" }, banner: null, top: [], goal: 20 } });
+function normalizeWatchProgress(value: unknown): Record<string, WatchProgress> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const result: Record<string, WatchProgress> = {};
+  for (const [key, raw] of Object.entries(value)) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) continue;
+    const item = raw as Partial<WatchProgress>;
+    const id = Number(item.tmdb_id), seconds = Number(item.position_seconds);
+    if ((item.kind !== "movie" && item.kind !== "tv") || !Number.isSafeInteger(id) || id < 1 || !Number.isFinite(seconds) || seconds < 0 || typeof item.updated_at !== "string") continue;
+    result[key] = { kind: item.kind, tmdb_id: id, title: typeof item.title === "string" ? item.title : "", poster_path: typeof item.poster_path === "string" ? item.poster_path : null, position_seconds: Math.floor(seconds), source: typeof item.source === "string" ? item.source : "", season: Number.isSafeInteger(item.season) && Number(item.season) > 0 ? Number(item.season) : undefined, episode: Number.isSafeInteger(item.episode) && Number(item.episode) > 0 ? Number(item.episode) : undefined, updated_at: item.updated_at, completed_at: typeof item.completed_at === "string" ? item.completed_at : null };
+  }
+  return result;
+}
 const parse = (raw: string | null): Data => {
-  try { const d = JSON.parse(raw ?? "null"); return d && typeof d === "object" ? { ...empty(), ...d, deletedRuns: Array.isArray(d.deletedRuns) ? d.deletedRuns.filter((x: unknown) => typeof x === "string") : [], language: d.language === "ar" ? "ar" : "en", theme: d.theme === "classic" || d.theme === "custom" ? d.theme : "thmanyah", customTheme: normalizeCustomTheme(d.customTheme), showBannerArt: d.showBannerArt !== false, profile: { ...empty().profile, ...d.profile } } : empty(); } catch { return empty(); }
+  try { const d = JSON.parse(raw ?? "null"); return d && typeof d === "object" ? { ...empty(), ...d, deletedRuns: Array.isArray(d.deletedRuns) ? d.deletedRuns.filter((x: unknown) => typeof x === "string") : [], watchProgress: normalizeWatchProgress(d.watchProgress), language: d.language === "ar" ? "ar" : "en", theme: d.theme === "classic" || d.theme === "custom" ? d.theme : "thmanyah", customTheme: normalizeCustomTheme(d.customTheme), showBannerArt: d.showBannerArt !== false, profile: { ...empty().profile, ...d.profile } } : empty(); } catch { return empty(); }
 };
 const read = () => { try { return parse(localStorage.getItem(KEY)); } catch { return empty(); } };
 
@@ -74,6 +87,11 @@ export function saveTitle(base: Base, change: Partial<Saved>) {
       : base.meta ?? cur.meta ?? null;
     return { ...d, titles: { ...d.titles, [k]: { ...cur, meta, ...change } } };
   });
+}
+
+export function setWatchProgress(progress: WatchProgress) {
+  const key = keyOf(progress.kind, progress.tmdb_id);
+  update(d => ({ ...d, watchProgress: { ...d.watchProgress, [key]: { ...progress, position_seconds: Math.max(0, Math.floor(progress.position_seconds)) } } }));
 }
 
 export function markEpisodes(tmdbId: number, keys: string[], on: boolean) {

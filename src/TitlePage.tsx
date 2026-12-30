@@ -32,7 +32,6 @@ export default function TitlePage({ kind, id }: { kind: Kind; id: string }) {
   const studioRows = kind === "movie" ? (t.production_companies ?? []) : (t.networks ?? t.production_companies ?? []);
   const leadStudio = studioRows.find(c => c.logo_path) ?? studioRows[0];
   const name = titleName(t);
-  const trailer = t.videos.results.find(v => v.site === "YouTube" && v.type === "Trailer");
   const facts = [(t.release_date ?? t.first_air_date)?.slice(0, 4), t.runtime ? translate("{count} min", { count: t.runtime }) : "",
     t.number_of_seasons ? translate("{seasons} seasons, {episodes} episodes", { seasons: t.number_of_seasons, episodes: t.number_of_episodes ?? 0 }) : "",
     t.vote_count ? translate("☆ {rating} on TMDB", { rating: t.vote_average.toFixed(1) }) : ""].filter(Boolean);
@@ -100,7 +99,7 @@ export default function TitlePage({ kind, id }: { kind: Kind; id: string }) {
         <h1 dir="auto">{name}</h1>
         <p className="title-facts">{facts.map(f => <span key={String(f)}>{f}</span>)}</p>
         <p className="muted detail-genres">{t.genres.map(g => g.name).join(", ")}</p>
-        {trailer && <a className="pill gold detail-trailer" href={`https://www.youtube.com/watch?v=${trailer.key}`} target="_blank" rel="noreferrer">{translate("Watch trailer")}</a>}
+        <a className="pill gold detail-trailer" href={`#watch/${kind}/${t.id}`}>Watch</a>
         <Actions key={`${kind}${t.id}`} kind={kind} tmdb_id={t.id} title={name} poster_path={t.poster_path} meta={{ year: (t.release_date ?? t.first_air_date ?? "").slice(0, 4), genres: t.genres.map(g => g.name), countries: t.production_countries?.map(c => c.name) ?? [], makers: makers.map(m => m.name), actors: t.credits.cast.slice(0, 5).map(c => c.name), studios: studioRows.map(c => c.name), studioLogo: leadStudio?.logo_path ?? null, runtime: kind === "movie" ? t.runtime : t.episode_run_time?.[0], overview: t.overview || undefined }} />
         <RunPicker key={`run${kind}${t.id}`} kind={kind} tmdb_id={t.id} title={name} poster_path={t.poster_path} />
         <p className="detail-overview" dir="auto">{t.overview || translate("No synopsis available.")}</p>

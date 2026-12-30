@@ -9,6 +9,7 @@ import Profile, { SettingsPage } from "./Profile";
 import Library from "./Library";
 import TitlePage from "./TitlePage";
 import Archive from "./Archive";
+import WatchPage from "./WatchPage";
 import AuthGate from "./AuthGate";
 import { getSessionKey, restoreSession, subscribeSession } from "./auth";
 
@@ -56,17 +57,18 @@ function Shell() {
       ["--bg", "--panel", "--ink", "--text", "--muted", "--soft", "--accent", "--accent-soft", "--gold", "--line", "--rule"].forEach(k => root.style.removeProperty(k));
     }
   }, [language, theme, customTheme]);
+  const watch = hash.match(/^#watch\/(movie|tv)\/(\d+)$/);
   const title = hash.match(/^#title\/(movie|tv)\/(\d+)$/);
-  const view = title ? "title" : hash.startsWith("#settings") ? "settings" : page === "profile" ? (hash.startsWith("#profile/runs") ? "runs" : hash.startsWith("#profile/run/") ? "run" : "profile") : "";
+  const view = watch ? "watch" : title ? "title" : hash.startsWith("#settings") ? "settings" : page === "profile" ? (hash.startsWith("#profile/runs") ? "runs" : hash.startsWith("#profile/run/") ? "run" : "profile") : "";
   return (<div className={view ? `cine cine-${view}` : "cine"}>
-    <Header page={title ? "library" : page === "archive" ? "profile" : page} />
-    <main>{title ? <TitlePage key={hash} kind={title[1] as "movie" | "tv"} id={title[2]} /> : hash.startsWith("#settings") ? <SettingsPage section={hash.split("/")[1]} /> : page === "library" ? <Library key={hash} /> : hash.startsWith("#activities") ? <Activities tool={hash.split("/")[1]} /> : page === "archive" ? <Archive /> : page === "profile" ? <Profile key={hash} route={hash.slice("#profile".length)} /> : page === "home" ? <Home /> : (
+    <Header page={watch || title ? "library" : page === "archive" ? "profile" : page} />
+    <main>{watch ? <WatchPage key={hash} kind={watch[1] as "movie" | "tv"} id={watch[2]} /> : title ? <TitlePage key={hash} kind={title[1] as "movie" | "tv"} id={title[2]} /> : hash.startsWith("#settings") ? <SettingsPage section={hash.split("/")[1]} /> : page === "library" ? <Library key={hash} /> : hash.startsWith("#activities") ? <Activities tool={hash.split("/")[1]} /> : page === "archive" ? <Archive /> : page === "profile" ? <Profile key={hash} route={hash.slice("#profile".length)} /> : page === "home" ? <Home /> : (
       <section className="soon">
         <h1>{t(page[0].toUpperCase() + page.slice(1))}</h1>
         <p>{t("This page isn’t built yet. It comes in a later stage.")}</p>
         <a className="pill" href="#home">{t("Back to Home")}</a>
       </section>)}
     </main>
-    <TabBar page={title ? "library" : page === "archive" ? "profile" : page} />
+    <TabBar page={watch || title ? "library" : page === "archive" ? "profile" : page} />
   </div>);
 }

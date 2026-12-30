@@ -1,7 +1,7 @@
 import { t } from "./i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { img, titleName, useTmdb, type Detail, type Kind, type Page, type Title } from "./tmdb";
-import { keyOf, saveTitle, useData } from "./store";
+import { keyOf, saveTitle, useData, type WatchProgress } from "./store";
 import { runsFor } from "./Stats";
 import { HeroArt, Icon, type IconName } from "./Art";
 import { ActivityCards } from "./Activities";
@@ -106,13 +106,49 @@ function Unfinished({ id, done }: { id: string; done: number }) {
   </a>);
 }
 
+function PlaybackContinue({ progress }: { progress: WatchProgress }) {
+  const { data } = useTmdb<Detail>(`${progress.kind}/${progress.tmdb_id}`);
+  const name = data ? titleName(data) : progress.title || t("Untitled");
+  const poster = progress.poster_path ? img(progress.poster_path) : data?.poster_path ? img(data.poster_path) : null;
+  const percent = progress.kind === "movie" && data?.runtime && progress.position_seconds > 0
+    ? Math.min(100, Math.max(1, Math.floor(progress.position_seconds / (data.runtime * 60) * 100)))
+    : 0;
+  const label = progress.kind === "tv"
+    ? t("Season {season}, Episode {episode}", { season: progress.season ?? 1, episode: progress.episode ?? 1 })
+    : percent > 0
+      ? t("{percent}% watched", { percent })
+      : progress.position_seconds > 0
+        ? formatPlaybackTime(progress.position_seconds)
+        : t("Started on {source}", { source: progress.source });
+  return (<a className="continue-playback" href={`#watch/${progress.kind}/${progress.tmdb_id}`}>
+    <span className="continue-art">{poster && <FanartImg kind={progress.kind} id={progress.tmdb_id} src={poster} className="continue-image" />}</span>
+    <strong><bdi>{name}</bdi></strong>
+    {percent > 0 && <progress value={percent} max={100} aria-label={t("{percent}% watched", { percent })} />}
+    <small>{label}</small>
+  </a>);
+}
+
+function formatPlaybackTime(seconds: number) {
+  const safe = Math.max(0, Math.floor(seconds));
+  const hours = Math.floor(safe / 3600);
+  const minutes = Math.floor((safe % 3600) / 60);
+  const remainder = safe % 60;
+  return hours ? `${hours}:${String(minutes).padStart(2, "0")}:${String(remainder).padStart(2, "0")}` : `${minutes}:${String(remainder).padStart(2, "0")}`;
+}
+
 function ContinueWatching() {
   // Specials (season 0) are not part of TMDB's episode total.
-  const shows = Object.entries(useData().episodes).map(([id, keys]) => ({ id, done: keys.filter(k => !k.startsWith("0x")).length })).filter(s => s.done > 0);
-  if (!shows.length) return null;
+  const d = useData();
+  const progress = Object.values(d.watchProgress ?? {})
+    .filter(p => !p.completed_at && !(p.kind === "tv" && p.season && p.episode && (d.episodes[String(p.tmdb_id)] ?? []).includes(`${p.season}x${p.episode}`)))
+    .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+    .slice(0, 12);
+  const trackedShows = new Set(progress.filter(p => p.kind === "tv").map(p => String(p.tmdb_id)));
+  const shows = Object.entries(d.episodes).map(([id, keys]) => ({ id, done: keys.filter(k => !k.startsWith("0x")).length })).filter(s => s.done > 0 && !trackedShows.has(s.id));
+  if (!progress.length && !shows.length) return null;
   return (<section className="continue">
     <h2 className="eyebrow">{t("Continue watching")}</h2>
-    <div>{shows.map(s => <Unfinished key={s.id} {...s} />)}</div>
+    <div>{progress.map(p => <PlaybackContinue key={`${p.kind}:${p.tmdb_id}`} progress={p} />)}{shows.map(s => <Unfinished key={s.id} {...s} />)}</div>
   </section>);
 }
 
