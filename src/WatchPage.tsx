@@ -5,11 +5,17 @@ import { t } from "./i18n";
 import { getData, getLanguage, keyOf, saveTitle, setWatchProgress, useData } from "./store";
 
 const VIDARIUM_ORIGIN = new URL("https://vidarium.st").origin;
-type Source = "Vidarium" | "Vidqueen" | "Vidmario";
+const VIDRIFT_ORIGIN = new URL("https://embed.vidrift.net").origin;
+type Source = "Vidarium" | "Vidqueen" | "Vidmario" | "Vidrift";
 
 interface SeasonSummary { season_number: number; name: string; episode_count: number; poster_path: string | null }
 interface TvEpisode { id: number; episode_number: number; name: string; overview: string; air_date?: string | null; runtime?: number | null; still_path: string | null; vote_average?: number }
 interface SeasonDetail { id: number; name: string; season_number: number; episodes: TvEpisode[] }
+interface VidriftMedia { tmdbId: string | number; season?: number; episode?: number }
+
+function vidriftKey(media: VidriftMedia): string {
+  return ["pos", media.tmdbId, media.season, media.episode].join(":");
+}
 
 function readSavedTime(key: string): number {
   try {
@@ -29,7 +35,9 @@ export default function WatchPage({ kind, id }: { kind: Kind; id: string }) {
   const trackKey = keyOf(kind, Number(id));
   const resumeKey = `at-${kind}-${id}`;
   const previous = store.watchProgress[trackKey];
-  const options: Source[] = kind === "movie" ? ["Vidarium", "Vidqueen", "Vidmario"] : ["Vidqueen", "Vidmario"];
+  const options: Source[] = kind === "movie"
+    ? ["Vidarium", "Vidqueen", "Vidmario", "Vidrift"]
+    : ["Vidqueen", "Vidmario", "Vidrift"];
   const savedSource = options.includes(previous?.source as Source) ? previous?.source as Source : null;
   const [source, setSource] = useState<Source>(savedSource ?? (kind === "movie" ? "Vidarium" : "Vidqueen"));
   const [season, setSeason] = useState(previous?.season ?? 1);
@@ -39,6 +47,7 @@ export default function WatchPage({ kind, id }: { kind: Kind; id: string }) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const lastPersistedTime = useRef(previous?.position_seconds ?? 0);
   const [resumeAt, setResumeAt] = useState(() => kind === "movie" ? (previous?.completed_at ? 0 : Math.max(previous?.position_seconds ?? 0, readSavedTime(resumeKey))) : 0);
+  const vidriftResumeKey = vidriftKey({ tmdbId: id, season: kind === "tv" ? season : undefined, episode: kind === "tv" ? episode : undefined });
 
   useEffect(() => {
     if (kind !== "tv" || !seasonOptions.length || seasonOptions.some(s => s.season_number === season)) return;
@@ -52,8 +61,13 @@ export default function WatchPage({ kind, id }: { kind: Kind; id: string }) {
     if (!data) return;
     const saved = getData().watchProgress[trackKey];
     const completed = saved?.completed_at;
-    const tracksTime = kind === "movie" && source === "Vidarium";
-    const position = tracksTime ? (completed ? 0 : Math.max(saved?.position_seconds ?? 0, resumeAt, readSavedTime(resumeKey))) : 0;
+    const tracksTime = source === "Vidrift" || (kind === "movie" && source === "Vidarium");
+    const savedVidriftPosition = saved?.source === "Vidrift" && (kind === "movie" || (saved.season === season && saved.episode === episode)) ? saved.position_seconds : 0;
+    const position = tracksTime
+      ? completed ? 0 : source === "Vidrift"
+        ? Math.max(savedVidriftPosition, readSavedTime(vidriftResumeKey))
+        : Math.max(saved?.position_seconds ?? 0, resumeAt, readSavedTime(resumeKey))
+      : 0;
     const updatedAt = new Date().toISOString();
     setWatchProgress({
       kind,
@@ -68,9 +82,9 @@ export default function WatchPage({ kind, id }: { kind: Kind; id: string }) {
       completed_at: null,
     });
     lastPersistedTime.current = position;
-  }, [data?.id, episode, id, kind, name, resumeAt, season, source, trackKey]);
+  }, [data?.id, episode, id, kind, name, resumeAt, resumeKey, season, source, trackKey, vidriftResumeKey]);
 
-  // Vidarium reports actual movie playback time; other cross-origin players do not expose it.
+  // Vidarium reports actual movie playback time; FABLE saves only resume-aware providers' positions.
   useEffect(() => {
     if (kind !== "movie" || source !== "Vidarium") return;
     const onMessage = (event: MessageEvent<unknown>) => {
@@ -114,15 +128,82 @@ export default function WatchPage({ kind, id }: { kind: Kind; id: string }) {
     return () => window.removeEventListener("message", onMessage);
   }, [data, episode, id, kind, name, resumeKey, season, source, trackKey]);
 
-  const playerUrl = kind === "tv"
-    ? source === "Vidmario"
-      ? `https://player.vidmario.net/embed/tv/${encodeURIComponent(id)}/${season}/${episode}`
-      : `https://vidqueen.st/embed/tv/${encodeURIComponent(id)}/${season}/${episode}`
-    : source === "Vidarium"
-      ? `https://vidarium.st/embed/movie/${encodeURIComponent(id)}?t=${resumeAt}`
-      : source === "Vidmario"
-        ? `https://player.vidmario.net/embed/movie/${encodeURIComponent(id)}`
-        : `https://vidqueen.st/embed/movie/${encodeURIComponent(id)}`;
+  // Vidrift progress is accepted only from the active player frame and the currently selected title/episode.
+  useEffect(() => {
+    if (source !== "Vidrift") return;
+    const onMessage = (event: MessageEvent<unknown>) => {
+      if (event.origin !== VIDRIFT_ORIGIN || event.source !== iframeRef.current?.contentWindow) return;
+      if (!event.data || typeof event.data !== "object" || Array.isArray(event.data)) return;
+      const message = event.data as { type?: unknown; tmdbId?: unknown; season?: unknown; episode?: unknown; currentTime?: unknown };
+      if (message.type !== "vidrift:progress" && message.type !== "vidrift:ended") return;
+      if (!Number.isSafeInteger(Number(message.tmdbId)) || Number(message.tmdbId) !== Number(id)) return;
+      const eventSeason = message.season === undefined ? undefined : Number(message.season);
+      const eventEpisode = message.episode === undefined ? undefined : Number(message.episode);
+      if (kind === "tv" && (eventSeason !== season || eventEpisode !== episode)) return;
+
+      const key = vidriftKey({ tmdbId: id, season: kind === "tv" ? season : undefined, episode: kind === "tv" ? episode : undefined });
+      const saved = getData().watchProgress[trackKey];
+      if (message.type === "vidrift:ended") {
+        try { localStorage.removeItem(key); } catch { /* storage may be unavailable */ }
+        lastPersistedTime.current = 0;
+        const updatedAt = new Date().toISOString();
+        const entry = {
+          kind,
+          tmdb_id: Number(id),
+          title: name,
+          poster_path: data?.poster_path ?? saved?.poster_path ?? null,
+          position_seconds: 0,
+          source,
+          season,
+          episode,
+          updated_at: updatedAt,
+        } as const;
+        if (kind === "movie") {
+          const completedAt = saved?.completed_at ?? updatedAt;
+          saveTitle({ kind: "movie", tmdb_id: Number(id), title: name, poster_path: data?.poster_path ?? null }, { watched_at: completedAt });
+          setWatchProgress({ ...entry, completed_at: completedAt });
+        } else {
+          setWatchProgress({ ...entry, completed_at: null });
+        }
+        return;
+      }
+
+      const seconds = Number(message.currentTime);
+      if (!Number.isFinite(seconds) || seconds < 0 || saved?.completed_at) return;
+      const position = Math.floor(seconds);
+      try { localStorage.setItem(key, String(position)); } catch { /* storage may be unavailable */ }
+      if (Math.abs(position - lastPersistedTime.current) < 20) return;
+      lastPersistedTime.current = position;
+      setWatchProgress({
+        kind,
+        tmdb_id: Number(id),
+        title: name,
+        poster_path: data?.poster_path ?? saved?.poster_path ?? null,
+        position_seconds: position,
+        source,
+        season,
+        episode,
+        updated_at: new Date().toISOString(),
+        completed_at: null,
+      });
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [data, episode, id, kind, name, season, source, trackKey]);
+
+  const playerUrl = source === "Vidrift"
+    ? kind === "tv"
+      ? `https://embed.vidrift.net/embed/tv/${encodeURIComponent(id)}/${season}/${episode}?title=${encodeURIComponent(name)}`
+      : `https://embed.vidrift.net/embed/movie/${encodeURIComponent(id)}?title=${encodeURIComponent(name)}`
+    : kind === "tv"
+      ? source === "Vidmario"
+        ? `https://player.vidmario.net/embed/tv/${encodeURIComponent(id)}/${season}/${episode}`
+        : `https://vidqueen.st/embed/tv/${encodeURIComponent(id)}/${season}/${episode}`
+      : source === "Vidarium"
+        ? `https://vidarium.st/embed/movie/${encodeURIComponent(id)}?t=${resumeAt}`
+        : source === "Vidmario"
+          ? `https://player.vidmario.net/embed/movie/${encodeURIComponent(id)}`
+          : `https://vidqueen.st/embed/movie/${encodeURIComponent(id)}`;
 
   return (
     <section className="watch-page" aria-label={`${t("Watch")} ${kind}`}>
@@ -167,6 +248,11 @@ export default function WatchPage({ kind, id }: { kind: Kind; id: string }) {
           ref={iframeRef}
           src={playerUrl}
           title={`${name} player - ${source}`}
+          onLoad={event => {
+            if (source !== "Vidrift") return;
+            const currentTime = readSavedTime(vidriftResumeKey);
+            if (currentTime > 0) event.currentTarget.contentWindow?.postMessage({ type: "vidrift:resume", currentTime }, VIDRIFT_ORIGIN);
+          }}
           allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
           allowFullScreen
           loading="eager"
