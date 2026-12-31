@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.mohammedjamil.fable",
+      "sha256_cert_fingerprints": [
+        "59:85:A6:D1:0A:61:BA:E0:B6:27:A8:59:AC:8D:99:BF:A1:4D:A2:54:63:BD:20:2E:8A:A6:2C:D7:14:70:08:0A"
+      ]
+    }
+  }
+]
