@@ -550,6 +550,27 @@ html[lang="ar"] .eyebrow,html[lang="ar"] .tonight-kicker{letter-spacing:0;font-f
 .download-open{display:inline-flex;align-items:center;gap:5px;background:#2e7d4f26;color:#8fe3b0}
 .download-card:hover,.download-card:focus-visible{border-color:#2e7d4f99}
 .download-arabic-tag{display:inline-flex;align-items:center;margin-inline-start:6px;padding:1px 7px;border-radius:999px;background:#2e7d4f;color:#eafff2;font-size:10px;line-height:1.5;vertical-align:middle;white-space:nowrap}
+.detail-watch-actions{display:grid;grid-template-columns:minmax(0,1fr) 54px;align-items:center;gap:10px;width:100%}
+.detail-watch-actions .detail-trailer{grid-column:1;grid-row:1;width:100%;margin:12px 0 4px}
+.provider-download-cta{display:contents}
+.provider-download-icon{display:grid;place-items:center;flex:none;width:54px;height:54px;border:1px solid color-mix(in srgb,var(--accent) 42%,var(--line));border-radius:18px;background:var(--panel);color:var(--gold);cursor:pointer;transition:background .2s ease,border-color .2s ease,transform .18s ease}
+.provider-download-icon:hover,.provider-download-icon[aria-expanded=true]{border-color:var(--gold);background:color-mix(in srgb,var(--accent) 10%,var(--panel))}
+.provider-download-icon:disabled{opacity:.65;cursor:wait}
+.provider-download-popover{position:static;grid-column:1/-1;grid-row:2;display:grid;gap:10px;width:100%;min-width:0;padding:13px;border:1px solid color-mix(in srgb,var(--accent) 38%,var(--line));border-radius:16px;background:var(--panel);box-shadow:0 16px 36px #0009;text-align:start}
+.provider-episode-fields label{display:grid;gap:6px;color:var(--soft);font-size:12px}
+.provider-episode-fields input{width:100%;min-height:42px;padding:0 12px;border:1px solid #ffffff24;border-radius:10px;background:#141b17;color:var(--text);font:500 14px var(--sans)}
+.provider-download-status,.provider-download-error{margin:0;font-size:12px;line-height:1.45}
+.provider-download-status{color:var(--gold)}
+.provider-download-error{margin:0;color:#ffb5a9;font-size:12px;line-height:1.45}
+.provider-episode-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.provider-quality-refresh{width:100%;min-height:38px;padding:0 10px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));border-radius:11px;background:color-mix(in srgb,var(--accent) 8%,var(--panel));color:var(--gold);font:600 12px var(--sans);cursor:pointer}
+.provider-quality-option{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-width:0;padding:10px 11px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--bg) 45%,var(--panel));color:var(--text);text-align:start;cursor:pointer}
+.provider-quality-option:hover,.provider-quality-option:focus-visible{border-color:var(--gold);background:color-mix(in srgb,var(--accent) 9%,var(--panel))}
+.provider-quality-option>.icon{flex:none;color:var(--gold)}
+.provider-quality-copy{display:flex;min-width:0;flex-direction:column;gap:4px}
+.provider-quality-copy strong{color:var(--gold);font:700 13px var(--head)}
+.provider-quality-copy small{display:-webkit-box;overflow:hidden;color:var(--soft);font:11px/1.35 var(--sans);-webkit-box-orient:vertical;-webkit-line-clamp:2;word-break:break-word}
+@media(max-width:420px){.detail-watch-actions{grid-template-columns:minmax(0,1fr) 52px;gap:8px}.provider-download-icon{width:52px;height:54px}}
 
 /* Larger poster cards (natural size) + clean posters with no gold edges */
 .grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:26px 16px}

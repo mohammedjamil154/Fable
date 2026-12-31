@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { t as translate } from "./i18n";
 import { img, titleName, useTmdb, type Detail, type Kind } from "./tmdb";
 import Actions from "./Actions";
-import { Watch, Episodes, type Providers } from "./Watch";
+import { Watch, Episodes, ProviderDownload, type Providers } from "./Watch";
 import Grid from "./Grid";
 import { Icon } from "./Art";
 import { RunPicker } from "./Runs";
@@ -101,7 +101,10 @@ export default function TitlePage({ kind, id }: { kind: Kind; id: string }) {
         <h1 dir="auto">{name}</h1>
         <p className="title-facts">{facts.map(f => <span key={String(f)}>{f}</span>)}</p>
         <p className="muted detail-genres">{t.genres.map(g => g.name).join(", ")}</p>
-        <a className="pill gold detail-trailer" href={`#watch/${kind}/${t.id}`}>Watch</a>
+        <div className="detail-watch-actions">
+          <a className="pill gold detail-trailer" href={`#watch/${kind}/${t.id}`}>Watch</a>
+          <ProviderDownload kind={kind} title={name} year={(t.release_date ?? t.first_air_date ?? "").slice(0, 4)} tmdbId={t.id} />
+        </div>
         <Actions key={`${kind}${t.id}`} kind={kind} tmdb_id={t.id} title={name} poster_path={t.poster_path} meta={{ year: (t.release_date ?? t.first_air_date ?? "").slice(0, 4), genres: t.genres.map(g => g.name), countries: t.production_countries?.map(c => c.name) ?? [], makers: makers.map(m => m.name), actors: t.credits.cast.slice(0, 5).map(c => c.name), studios: studioRows.map(c => c.name), studioLogo: leadStudio?.logo_path ?? null, runtime: kind === "movie" ? t.runtime : t.episode_run_time?.[0], overview: t.overview || undefined }} />
         <RunPicker key={`run${kind}${t.id}`} kind={kind} tmdb_id={t.id} title={name} poster_path={t.poster_path} />
         <p className="detail-overview" dir="auto">{t.overview || translate("No synopsis available.")}</p>

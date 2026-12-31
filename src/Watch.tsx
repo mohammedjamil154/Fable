@@ -80,6 +80,32 @@ const downloadTitleSites = (title: string, tmdbId: number, kind: Kind, year: str
   ] as const;
 };
 
+export function ProviderDownload({ kind, title, year, tmdbId }: { kind: Kind; title: string; year: string; tmdbId: number }) {
+  const [open, setOpen] = useState(false);
+  const folder = kind === "movie" && year ? `${title} (${year})` : title;
+  const directory = kind === "movie" ? "movies" : "tvs";
+  const eleven477Href = `https://a.111477.xyz/${directory}/${encodeURIComponent(folder)}/`;
+
+  if (kind === "tv") {
+    return <div className="provider-download-cta"><a className="provider-download-icon" href={eleven477Href} target="_blank" rel="noopener noreferrer" title={t("Download")} aria-label={t("Download")}><Icon name="download" size={19} /></a></div>;
+  }
+
+  const oneWavesHref = `https://1waves.gd/movies/${tmdbId}-${slugify(title)}?download=true&id=${tmdbId}&type=movie`;
+  return <div className="provider-download-cta">
+    <button type="button" className="provider-download-icon" aria-haspopup="true" aria-expanded={open} aria-controls={`download-options-${tmdbId}`} title={t("Download")} aria-label={t("Download")} onClick={() => setOpen(value => !value)}>
+      <Icon name="download" size={19} />
+    </button>
+    {open && <div className="provider-download-popover" id={`download-options-${tmdbId}`}>
+      <a className="provider-quality-option" href={eleven477Href} target="_blank" rel="noopener noreferrer" aria-label={t("Download {title} from {service}", { title, service: "111477" })}>
+        <span className="provider-quality-copy"><strong>111477 · {t("No ads")}</strong><small>a.111477.xyz</small></span><Icon name="download" size={16} />
+      </a>
+      <a className="provider-quality-option" href={oneWavesHref} target="_blank" rel="noopener noreferrer" aria-label={t("Download {title} from {service}", { title, service: "1Waves" })}>
+        <span className="provider-quality-copy"><strong>1Waves · {t("Contains ads")}</strong><small>1waves.gd</small></span><Icon name="download" size={16} />
+      </a>
+    </div>}
+  </div>;
+}
+
 // Legal free services that carry plenty of films and shows. Each opens a search for this title.
 const freeServices = (title: string) => {
   const q = encodeURIComponent(title);
