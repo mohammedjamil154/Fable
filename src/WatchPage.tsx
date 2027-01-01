@@ -251,7 +251,12 @@ export default function WatchPage({ kind, id }: { kind: Kind; id: string }) {
         <div className="watch-sources" role="group" aria-label={t("Playback source")}>
           {featuredSources.map(option => (
             <button key={option} type="button" aria-pressed={source === option} onClick={() => setSource(option)}>
-              <span>{option}</span>
+              {option === "BingeAPI" ? (
+                <span className="watch-source-brand" aria-label="FABLE">
+                  <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M15 2a10 10 0 1 0 7 15A8 8 0 0 1 15 2z" /></svg>
+                  <span>FABLE</span>
+                </span>
+              ) : <span>{option}</span>}
               {option === "BingeAPI" && (
                 <span className="watch-source-adfree" aria-label={t("No ads")} title={t("No ads")}>
                   <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 13 3v4.1c0 3.2-2 5.6-5 7.4-3-1.8-5-4.2-5-7.4V3l5-1.5Z" /><path d="m5.6 7.8 1.6 1.6 3.3-3.5" /></svg>
