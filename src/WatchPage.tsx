@@ -6,8 +6,8 @@ import { getData, getLanguage, keyOf, saveTitle, setWatchProgress, useData } fro
 
 const VIDARIUM_ORIGIN = new URL("https://vidarium.st").origin;
 const VIDRIFT_ORIGIN = new URL("https://embed.vidrift.net").origin;
-type Source = "BingeAPI" | "Vidly" | "YapGrid" | "Vidarium" | "Vidqueen" | "Vidmario" | "Vidrift";
-const OTHER_SOURCES: Source[] = ["Vidly", "YapGrid", "Vidarium", "Vidqueen", "Vidmario", "Vidrift"];
+type Source = "BingeAPI" | "Vidlink" | "Vidly" | "YapGrid" | "Vidarium" | "Vidqueen" | "Vidmario" | "Vidrift";
+const OTHER_SOURCES: Source[] = ["Vidlink", "Vidly", "YapGrid", "Vidarium", "Vidqueen", "Vidmario", "Vidrift"];
 const BINGEAPI_SERVERS = "80,87,86,95,82,93,91,92,94,88,84,96,81,85";
 
 interface SeasonSummary { season_number: number; name: string; episode_count: number; poster_path: string | null }
@@ -37,13 +37,10 @@ export default function WatchPage({ kind, id }: { kind: Kind; id: string }) {
   const trackKey = keyOf(kind, Number(id));
   const resumeKey = `at-${kind}-${id}`;
   const previous = store.watchProgress[trackKey];
-  const availableSources: Source[] = kind === "movie"
-    ? ["BingeAPI", ...OTHER_SOURCES]
-    : ["BingeAPI", "Vidly", "YapGrid", "Vidarium", "Vidqueen", "Vidmario", "Vidrift"];
+  const availableSources: Source[] = ["BingeAPI", ...OTHER_SOURCES];
   const featuredSources: Source[] = ["BingeAPI"];
-  const savedSource = availableSources.includes(previous?.source as Source) ? previous?.source as Source : null;
-  const [source, setSource] = useState<Source>(savedSource ?? "BingeAPI");
-  const [showOther, setShowOther] = useState(() => Boolean(savedSource && OTHER_SOURCES.includes(savedSource)));
+  const [source, setSource] = useState<Source>("BingeAPI");
+  const [showOther, setShowOther] = useState(false);
   const [season, setSeason] = useState(previous?.season ?? 1);
   const [episode, setEpisode] = useState(previous?.episode ?? 1);
   const { data: seasonData, error: seasonError } = useTmdb<SeasonDetail>(kind === "tv" ? `tv/${id}/season/${season}` : null);
@@ -207,9 +204,13 @@ export default function WatchPage({ kind, id }: { kind: Kind; id: string }) {
       : `https://embed.vidrift.net/embed/movie/${encodeURIComponent(id)}?title=${encodeURIComponent(name)}`
     : source === "BingeAPI"
         ? kind === "tv"
-          ? `https://bingeapi.st/embed/tv/${encodeURIComponent(id)}/${season}/${episode}?servers=${BINGEAPI_SERVERS}`
-          : `https://bingeapi.st/embed/movie/${encodeURIComponent(id)}?servers=${BINGEAPI_SERVERS}`
-        : source === "Vidly"
+          ? `https://bingeapi.st/embed/tv/${encodeURIComponent(id)}/${season}/${episode}?servers=${BINGEAPI_SERVERS}&color=d6a464&bg=120c07`
+          : `https://bingeapi.st/embed/movie/${encodeURIComponent(id)}?servers=${BINGEAPI_SERVERS}&color=d6a464&bg=120c07`
+        : source === "Vidlink"
+          ? kind === "tv"
+            ? `https://vidlink.pro/tv/${encodeURIComponent(id)}/${season}/${episode}`
+            : `https://vidlink.pro/movie/${encodeURIComponent(id)}`
+          : source === "Vidly"
           ? kind === "tv"
             ? `https://vidly.pro/tv/${encodeURIComponent(id)}/${season}/${episode}`
             : `https://vidly.pro/movie/${encodeURIComponent(id)}`
@@ -250,7 +251,13 @@ export default function WatchPage({ kind, id }: { kind: Kind; id: string }) {
         <div className="watch-sources" role="group" aria-label={t("Playback source")}>
           {featuredSources.map(option => (
             <button key={option} type="button" aria-pressed={source === option} onClick={() => setSource(option)}>
-              {option}
+              <span>{option}</span>
+              {option === "BingeAPI" && (
+                <span className="watch-source-adfree" aria-label={t("No ads")} title={t("No ads")}>
+                  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 13 3v4.1c0 3.2-2 5.6-5 7.4-3-1.8-5-4.2-5-7.4V3l5-1.5Z" /><path d="m5.6 7.8 1.6 1.6 3.3-3.5" /></svg>
+                  {t("No ads")}
+                </span>
+              )}
             </button>
           ))}
           <button
@@ -285,32 +292,34 @@ export default function WatchPage({ kind, id }: { kind: Kind; id: string }) {
         </div>
       </div>
       <div className="watch-embed">
-        <iframe
-          key={playerUrl}
-          ref={iframeRef}
-          src={playerUrl}
-          title={`${name} player - ${source}`}
-          onLoad={event => {
-            if (source !== "Vidrift") return;
-            const frame = event.currentTarget;
-            const currentTime = readSavedTime(vidriftResumeKey);
-            if (currentTime <= 0) return;
-            vidriftResumeTimers.current.forEach(clearTimeout);
-            vidriftResumeTimers.current = [];
-            const resume = () => {
-              if (iframeRef.current === frame) frame.contentWindow?.postMessage({ type: "vidrift:resume", currentTime }, VIDRIFT_ORIGIN);
-            };
-            // Vidrift's iframe `load` can precede player initialization; resend
-            // briefly so its message listener receives the resume request.
-            resume();
-            [450, 1200, 2400].forEach(delay => {
-              vidriftResumeTimers.current.push(setTimeout(resume, delay));
-            });
-          }}
-          allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
-          allowFullScreen
-          loading="eager"
-        />
+        <div className="watch-embed-inner">
+          <iframe
+            key={playerUrl}
+            ref={iframeRef}
+            src={playerUrl}
+            title={`${name} player - ${source}`}
+            onLoad={event => {
+              if (source !== "Vidrift") return;
+              const frame = event.currentTarget;
+              const currentTime = readSavedTime(vidriftResumeKey);
+              if (currentTime <= 0) return;
+              vidriftResumeTimers.current.forEach(clearTimeout);
+              vidriftResumeTimers.current = [];
+              const resume = () => {
+                if (iframeRef.current === frame) frame.contentWindow?.postMessage({ type: "vidrift:resume", currentTime }, VIDRIFT_ORIGIN);
+              };
+              // Vidrift's iframe `load` can precede player initialization; resend
+              // briefly so its message listener receives the resume request.
+              resume();
+              [450, 1200, 2400].forEach(delay => {
+                vidriftResumeTimers.current.push(setTimeout(resume, delay));
+              });
+            }}
+            allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
+            allowFullScreen
+            loading="eager"
+          />
+        </div>
       </div>
       {kind === "tv" && (
         <section className="watch-episodes-section" aria-label={t("Episodes")}>

@@ -847,15 +847,19 @@ html[dir="rtl"] .timeline{border-right:0;padding-right:0;margin-right:0;margin-i
 .watch-page-details{flex:none;min-height:40px;padding-inline:14px}
 .watch-player-tools{display:block;width:100%;min-width:0}
 .watch-sources{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:min(100%,380px);margin-inline:auto;box-sizing:border-box;gap:8px;padding:8px;border:1px solid var(--rule);border-radius:18px;background:var(--panel)}
-.watch-sources button{display:flex;align-items:center;justify-content:center;min-width:0;min-height:42px;padding:0 12px;border:1px solid transparent;border-radius:13px;background:color-mix(in srgb,var(--bg) 55%,transparent);color:var(--soft);font:600 13px var(--sans);cursor:pointer;transition:background .18s ease,border-color .18s ease,color .18s ease,transform .18s ease}
+.watch-sources button{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;min-height:42px;padding:0 12px;border:1px solid transparent;border-radius:13px;background:color-mix(in srgb,var(--bg) 55%,transparent);color:var(--soft);font:600 13px var(--sans);cursor:pointer;transition:background .18s ease,border-color .18s ease,color .18s ease,transform .18s ease}
 .watch-sources button:hover,.watch-sources button:focus-visible{border-color:color-mix(in srgb,var(--accent) 45%,transparent);background:color-mix(in srgb,var(--accent) 8%,var(--panel));color:var(--text);outline:none}
 .watch-sources button[aria-pressed=true]{border-color:color-mix(in srgb,var(--accent) 65%,transparent);background:var(--accent);color:#fff;box-shadow:0 5px 16px color-mix(in srgb,var(--accent) 20%,transparent)}
+.watch-source-adfree{display:inline-flex;align-items:center;gap:4px;padding:3px 6px;border:1px solid #a7d7a055;border-radius:999px;background:#a7d7a014;color:#b9e4ae;font:600 10px/1 var(--sans);white-space:nowrap}
+.watch-source-adfree svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .watch-source-toggle{border-style:dashed!important;background:transparent!important;color:var(--text)!important}
 .watch-source-toggle[aria-expanded=true]{border-color:color-mix(in srgb,var(--accent) 55%,transparent)!important;background:color-mix(in srgb,var(--accent) 12%,var(--panel))!important;color:var(--accent)!important}
 .watch-other-sources{display:grid;grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding-top:10px;border-top:1px solid var(--rule)}
-.watch-embed{width:100%;max-width:720px;margin-inline:auto;aspect-ratio:16/9;overflow:hidden;border:1px solid color-mix(in srgb,var(--accent) 33.3%,transparent);border-radius:18px;background:#000;box-shadow:0 18px 48px #0008}
-.watch-embed iframe{display:block;width:100%;height:100%;border:0;background:#000}
-@media(max-width:420px){.watch-page-head{gap:10px}.watch-page-back{width:40px;height:40px}.watch-page-details{min-height:38px;padding-inline:11px;font-size:12px}.watch-sources{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:6px}.watch-sources button{min-height:40px;padding-inline:8px;font-size:12px}.watch-other-sources{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding-top:8px}.watch-embed{border-radius:12px}}
+.watch-embed{position:relative;width:100%;max-width:720px;margin-inline:auto;padding:7px;border:1px solid #d6a46455;border-radius:28px;background:#120c07;box-shadow:0 18px 40px #0008}
+.watch-embed::before{content:"◆";position:absolute;top:0;left:50%;translate:-50% -50%;padding:0 12px;background:#0a0603;color:#d6a464;font-size:12px;line-height:1;pointer-events:none}
+.watch-embed-inner{aspect-ratio:16/9;overflow:hidden;background:#000;border:1px solid #d6a46430;border-radius:21px}
+.watch-embed-inner>*{display:block;width:100%;height:100%;border:0}
+@media(max-width:420px){.watch-page-head{gap:10px}.watch-page-back{width:40px;height:40px}.watch-page-details{min-height:38px;padding-inline:11px;font-size:12px}.watch-sources{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:6px}.watch-sources button{min-height:40px;padding-inline:8px;font-size:12px}.watch-other-sources{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding-top:8px}}
 
 /* TV episodes shown directly beneath the in-site player. */
 .watch-episodes-section{display:flex;flex-direction:column;gap:14px;margin-top:26px;padding:22px;border:1px solid #ffffff12;border-radius:24px;background:linear-gradient(135deg,var(--panel),color-mix(in srgb,var(--panel) 80%,var(--bg)));box-shadow:0 16px 42px #0005}
