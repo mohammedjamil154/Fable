@@ -6,7 +6,9 @@ import { getData, getLanguage, keyOf, saveTitle, setWatchProgress, useData } fro
 
 const VIDARIUM_ORIGIN = new URL("https://vidarium.st").origin;
 const VIDRIFT_ORIGIN = new URL("https://embed.vidrift.net").origin;
-type Source = "Vidarium" | "Vidqueen" | "Vidmario" | "Vidrift";
+type Source = "BingeAPI" | "Vidly" | "YapGrid" | "Vidarium" | "Vidqueen" | "Vidmario" | "Vidrift";
+const OTHER_SOURCES: Source[] = ["Vidly", "YapGrid", "Vidarium", "Vidqueen", "Vidmario", "Vidrift"];
+const BINGEAPI_SERVERS = "80,87,86,95,82,93,91,92,94,88,84,96,81,85";
 
 interface SeasonSummary { season_number: number; name: string; episode_count: number; poster_path: string | null }
 interface TvEpisode { id: number; episode_number: number; name: string; overview: string; air_date?: string | null; runtime?: number | null; still_path: string | null; vote_average?: number }
@@ -35,11 +37,13 @@ export default function WatchPage({ kind, id }: { kind: Kind; id: string }) {
   const trackKey = keyOf(kind, Number(id));
   const resumeKey = `at-${kind}-${id}`;
   const previous = store.watchProgress[trackKey];
-  const options: Source[] = kind === "movie"
-    ? ["Vidarium", "Vidqueen", "Vidmario", "Vidrift"]
-    : ["Vidqueen", "Vidmario", "Vidrift"];
-  const savedSource = options.includes(previous?.source as Source) ? previous?.source as Source : null;
-  const [source, setSource] = useState<Source>(savedSource ?? (kind === "movie" ? "Vidarium" : "Vidqueen"));
+  const availableSources: Source[] = kind === "movie"
+    ? ["BingeAPI", ...OTHER_SOURCES]
+    : ["BingeAPI", "Vidly", "YapGrid", "Vidarium", "Vidqueen", "Vidmario", "Vidrift"];
+  const featuredSources: Source[] = ["BingeAPI"];
+  const savedSource = availableSources.includes(previous?.source as Source) ? previous?.source as Source : null;
+  const [source, setSource] = useState<Source>(savedSource ?? "BingeAPI");
+  const [showOther, setShowOther] = useState(() => Boolean(savedSource && OTHER_SOURCES.includes(savedSource)));
   const [season, setSeason] = useState(previous?.season ?? 1);
   const [episode, setEpisode] = useState(previous?.episode ?? 1);
   const { data: seasonData, error: seasonError } = useTmdb<SeasonDetail>(kind === "tv" ? `tv/${id}/season/${season}` : null);
@@ -201,10 +205,24 @@ export default function WatchPage({ kind, id }: { kind: Kind; id: string }) {
     ? kind === "tv"
       ? `https://embed.vidrift.net/embed/tv/${encodeURIComponent(id)}/${season}/${episode}?title=${encodeURIComponent(name)}`
       : `https://embed.vidrift.net/embed/movie/${encodeURIComponent(id)}?title=${encodeURIComponent(name)}`
-    : kind === "tv"
-      ? source === "Vidmario"
-        ? `https://player.vidmario.net/embed/tv/${encodeURIComponent(id)}/${season}/${episode}`
-        : `https://vidqueen.st/embed/tv/${encodeURIComponent(id)}/${season}/${episode}`
+    : source === "BingeAPI"
+        ? kind === "tv"
+          ? `https://bingeapi.st/embed/tv/${encodeURIComponent(id)}/${season}/${episode}?servers=${BINGEAPI_SERVERS}`
+          : `https://bingeapi.st/embed/movie/${encodeURIComponent(id)}?servers=${BINGEAPI_SERVERS}`
+        : source === "Vidly"
+          ? kind === "tv"
+            ? `https://vidly.pro/tv/${encodeURIComponent(id)}/${season}/${episode}`
+            : `https://vidly.pro/movie/${encodeURIComponent(id)}`
+          : source === "YapGrid"
+            ? kind === "tv"
+              ? `https://yapgrid.com/embed/tv/${encodeURIComponent(id)}/${season}/${episode}?autoplay=0`
+              : `https://yapgrid.com/embed/movie/${encodeURIComponent(id)}?autoplay=0`
+        : kind === "tv"
+      ? source === "Vidarium"
+        ? `https://vidarium.st/embed/tv/${encodeURIComponent(id)}/${season}/${episode}`
+        : source === "Vidmario"
+          ? `https://player.vidmario.net/embed/tv/${encodeURIComponent(id)}/${season}/${episode}`
+          : `https://vidqueen.st/embed/tv/${encodeURIComponent(id)}/${season}/${episode}`
       : source === "Vidarium"
         ? `https://vidarium.st/embed/movie/${encodeURIComponent(id)}?t=${resumeAt}`
         : source === "Vidmario"
@@ -230,22 +248,40 @@ export default function WatchPage({ kind, id }: { kind: Kind; id: string }) {
       </div>
       <div className="watch-player-tools">
         <div className="watch-sources" role="group" aria-label={t("Playback source")}>
-          {options.map(option => (
-            <button
-              key={option}
-              type="button"
-              aria-pressed={source === option}
-              onClick={() => {
-                setSource(option);
-                if (option === "Vidarium") {
-                  const saved = getData().watchProgress[trackKey];
-                  setResumeAt(saved?.completed_at ? 0 : Math.max(saved?.position_seconds ?? 0, readSavedTime(resumeKey)));
-                }
-              }}
-            >
+          {featuredSources.map(option => (
+            <button key={option} type="button" aria-pressed={source === option} onClick={() => setSource(option)}>
               {option}
             </button>
           ))}
+          <button
+            type="button"
+            className="watch-source-toggle"
+            aria-expanded={showOther}
+            aria-controls="watch-other-sources"
+            onClick={() => setShowOther(value => !value)}
+          >
+            {t("Other")}
+          </button>
+          {showOther && (
+            <div className="watch-other-sources" id="watch-other-sources">
+              {availableSources.filter(option => OTHER_SOURCES.includes(option)).map(option => (
+                <button
+                  key={option}
+                  type="button"
+                  aria-pressed={source === option}
+                  onClick={() => {
+                    setSource(option);
+                    if (option === "Vidarium") {
+                      const saved = getData().watchProgress[trackKey];
+                      setResumeAt(saved?.completed_at ? 0 : Math.max(saved?.position_seconds ?? 0, readSavedTime(resumeKey)));
+                    }
+                  }}
+                >
+                  <span>{option}</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
       <div className="watch-embed">
